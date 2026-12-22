@@ -1,0 +1,14 @@
+services:
+  postgis:
+    # On an ARM machine, such as a Mac with Apple silicon, set
+    # POSTGIS_IMAGE=imresamu/postgis:17-3.5. This image is only for x86.
+    image: ${POSTGIS_IMAGE:-postgis/postgis:17-3.5}
+    environment:
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: laravel
+    ports: ["127.0.0.1:54329:5432"]
+    healthcheck:
+      # Over TCP, which the server only takes once its setup is done.
+      test: pg_isready -h 127.0.0.1 -U postgres
+      interval: 2s
+      retries: 30
