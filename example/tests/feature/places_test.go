@@ -50,7 +50,9 @@ func TestNearestPlacesHaveTheirDistance(t *testing.T) {
 		AssertJSONPath("0.distance", 0).
 		AssertJSONPath("1.name", "Prague").
 		AssertJSONPathWhere("1.distance", func(metres float64) bool { return metres > 275_000 && metres < 285_000 })
-	client.GetJSON("/api/places/nearest?at=here").AssertBadRequest()
+	for _, at := range []string{"here", "POINT(52.52 113.4)", "SRID=3857;POINT(1 2)", "POINT EMPTY"} {
+		client.GetJSON("/api/places/nearest?at=" + url.QueryEscape(at)).AssertBadRequest()
+	}
 }
 
 func TestTilesHoldThePlaces(t *testing.T) {
@@ -73,8 +75,11 @@ func TestStoringAPlace(t *testing.T) {
 		"location": map[string]any{"type": "Point", "coordinates": []float64{30.5234, 50.4501}},
 	}).AssertCreated().AssertJSONPath("location.coordinates", []float64{30.5234, 50.4501})
 
-	client.PostJSON("/api/places", map[string]any{
-		"name":     "Nowhere",
-		"location": map[string]any{"type": "LineString", "coordinates": [][]float64{{1, 2}, {3, 4}}},
-	}).AssertStatus(http.StatusUnprocessableEntity)
+	for _, location := range []map[string]any{
+		{"type": "LineString", "coordinates": [][]float64{{1, 2}, {3, 4}}},
+		{"type": "Point", "coordinates": []float64{86.925, 27.988, 8849}},
+	} {
+		client.PostJSON("/api/places", map[string]any{"name": "Nowhere", "location": location}).
+			AssertStatus(http.StatusUnprocessableEntity)
+	}
 }

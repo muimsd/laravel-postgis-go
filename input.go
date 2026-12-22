@@ -28,8 +28,10 @@ import (
 //		return web.Fail(err)
 //	}
 //
-// A request without the field, or with an empty geometry or another type in it,
-// fails validation. Declare the field as a pointer when it's optional.
+// A request without the field fails validation, and so does an empty geometry,
+// another type, or a position with a height, which a column doesn't take unless
+// it's made for one. To accept heights, decode the body with r.JSON instead.
+// Declare the field as a pointer when it's optional.
 //
 // Every number and position counts toward SERVER_MAX_INPUT_VARS, which is 1000
 // unless the application sets it, so an area of more than about 330 positions
@@ -72,6 +74,9 @@ func (i Input[T]) Geometry() (T, error) {
 		}
 		return zero, inputError("%s", strings.TrimPrefix(err.Error(), "postgis: "))
 	}
+	if g.Layout().HasZ() {
+		return zero, errHeight
+	}
 	if g.IsEmpty() {
 		return zero, inputError("the geometry has no coordinates")
 	}
@@ -81,6 +86,9 @@ func (i Input[T]) Geometry() (T, error) {
 
 	return g, nil
 }
+
+// errHeight is the error for input with heights.
+var errHeight = inputError("the geometry has heights, which aren't accepted here")
 
 // typeName returns the name of T for a person, such as Point.
 func typeName[T Geometry]() string {
@@ -100,9 +108,14 @@ type inputRule struct {
 func (inputRule) Implicit() bool { return true }
 
 func (r inputRule) Validate(context.Context, validation.Field) error {
-	if r.check() == nil {
+	err := r.check()
+	if err == nil {
 		return nil
 	}
+	message := "The :attribute field must be a GeoJSON :geometry."
+	if errors.Is(err, errHeight) {
+		message = "The :attribute field must be a GeoJSON :geometry without heights."
+	}
 
-	return &validation.Failure{Message: "The :attribute field must be a GeoJSON :geometry.", Replace: map[string]string{"geometry": r.name}}
+	return &validation.Failure{Message: message, Replace: map[string]string{"geometry": r.name}}
 }

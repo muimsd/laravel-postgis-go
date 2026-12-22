@@ -575,6 +575,7 @@ func TestHandlersServeGeoJSONAndTiles(t *testing.T) {
 			"nothing":    map[string]any{},
 			"empty":      map[string]any{"type": "Point", "coordinates": []any{}},
 			"other crs":  map[string]any{"type": "Point", "coordinates": []any{1, 2}, "crs": map[string]any{"type": "name", "properties": map[string]any{"name": "EPSG:3857"}}},
+			"height":     map[string]any{"type": "Point", "coordinates": []any{86.925, 27.988, 8849}},
 			"swapped":    map[string]any{"type": "Point", "coordinates": []any{52, 113}},
 		} {
 			res := client.PostJSON("/api/places", map[string]any{"name": "bad", "location": location})

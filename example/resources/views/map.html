@@ -45,8 +45,18 @@
             });
             map.addControl(new maplibregl.NavigationControl());
 
+            // Each path has one request at a time: a new one cancels the last, so
+            // that a slow answer never replaces a newer one.
+            const pending = new Map();
+
             async function getJSON(path, query) {
-                const response = await fetch(`${path}?${new URLSearchParams(query)}`, { headers: { Accept: 'application/json' } });
+                pending.get(path)?.abort();
+                const controller = new AbortController();
+                pending.set(path, controller);
+                const response = await fetch(`${path}?${new URLSearchParams(query)}`, {
+                    headers: { Accept: 'application/json' },
+                    signal: controller.signal,
+                });
                 if (!response.ok) {
                     throw new Error(`${path} answered ${response.status}`);
                 }
@@ -62,6 +72,7 @@
                     const { features } = await getJSON('/api/places', { bbox });
                     count.textContent = `${features.length} in view`;
                 } catch (error) {
+                    if (error.name === 'AbortError') return;
                     count.textContent = `The places in view didn't load: ${error.message}`;
                 }
             }
@@ -84,6 +95,7 @@
                         features: places.map((place) => ({ type: 'Feature', properties: {}, geometry: place.location })),
                     });
                 } catch (error) {
+                    if (error.name === 'AbortError') return;
                     hint.textContent = `The nearest places didn't load: ${error.message}`;
                 }
             }
@@ -99,10 +111,10 @@
                     id: 'places', type: 'circle', source: 'places', 'source-layer': 'places',
                     paint: { 'circle-radius': 5, 'circle-color': '#c0392b', 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff' },
                 });
+                map.on('moveend', countInView);
+                map.on('click', (event) => showNearest(event.lngLat.wrap()));
                 countInView();
             });
-            map.on('moveend', countInView);
-            map.on('click', (event) => showNearest(event.lngLat.wrap()));
         </script>
     </body>
 </html>

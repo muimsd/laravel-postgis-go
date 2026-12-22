@@ -59,11 +59,39 @@ func (g Geography[T]) String() string { return EWKT(g.V) }
 // MarshalJSON encodes V as [GeoJSON] does.
 func (g Geography[T]) MarshalJSON() ([]byte, error) { return GeoJSON(g.V) }
 
-// UnmarshalJSON reads V from a GeoJSON geometry.
-func (g *Geography[T]) UnmarshalJSON(data []byte) error { return unmarshal(&g.V, data) }
+// UnmarshalJSON reads V from a GeoJSON geometry. It returns an error for a
+// latitude beyond a pole.
+func (g *Geography[T]) UnmarshalJSON(data []byte) error {
+	var v T
+	if err := unmarshal(&v, data); err != nil {
+		return err
+	}
+	if err := checkLatitudes(v); err != nil {
+		return err
+	}
+	g.V = v
 
-// UnmarshalText reads V as [ParseWKT] does.
-func (g *Geography[T]) UnmarshalText(text []byte) error { return unmarshalText(&g.V, text) }
+	return nil
+}
+
+// UnmarshalText reads V as [ParseWKT] does, such as from a query string. It
+// returns an error for what a query would fail on: an empty geometry, an SRID
+// other than [WGS84], and a latitude beyond a pole.
+func (g *Geography[T]) UnmarshalText(text []byte) error {
+	var v T
+	if err := unmarshalText(&v, text); err != nil {
+		return err
+	}
+	if v.SRID() != WGS84 {
+		return fmt.Errorf("postgis: a geography is in SRID %d, not %d", WGS84, v.SRID())
+	}
+	if err := checkLatitudes(v); err != nil {
+		return err
+	}
+	g.V = v
+
+	return nil
+}
 
 func (g Geography[T]) shape() operand {
 	return func(*columns) rendered { return rendered{sql: raw("?::geography", g), kind: geographyKind} }

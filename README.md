@@ -241,13 +241,14 @@ type StorePlace struct {
 	Location postgis.Input[postgis.Point] `json:"location"`
 }
 
-form, err := r.Validate[StorePlace]() // 422 unless location is a GeoJSON Point
+form, err := r.Validate[StorePlace]() // 422 unless location is a GeoJSON Point with two coordinates
 // ...
 location, err := form.Location.Geometry()
 ```
 
 - **Large shapes:** a form holds 1,000 inputs by default, which is about 330 positions. Raise `SERVER_MAX_INPUT_VARS` for more.
-- **Query strings:** a geometry field reads WKT, as in `?at=POINT(13.4 52.5)`. Make it `rule.Required`, because Laravel ignores an optional value it can't read and would leave the point 0, 0.
+- **Heights:** `Input` refuses them, because a column takes them only if you made it for them. `r.JSON` reads them.
+- **Query strings:** a `Geography` field reads WKT, as in `?at=POINT(13.4 52.5)`, and refuses one that a query would fail on. Make it `rule.Required`, because Laravel ignores an optional value it can't read and would leave the point 0, 0.
 
 ## Compatibility
 
