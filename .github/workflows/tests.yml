@@ -1,0 +1,109 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 1.27.x
+          cache-dependency-path: "**/go.sum"
+      - run: test -z "$(gofmt -l .)"
+      - name: go.mod is tidy, and the code passes vet and staticcheck
+        run: |
+          for module in . integration example; do
+            echo "== $module"
+            (cd "$module" && go mod tidy -diff && go vet ./... && go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...)
+          done
+      - uses: golangci/golangci-lint-action@v10.0.0
+        with:
+          version: v2.16.0
+      - uses: golangci/golangci-lint-action@v10.0.0
+        with:
+          version: v2.16.0
+          working-directory: integration
+
+  unit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Laravel Go needs Go 1.27, so there is no older version to test.
+        # Stable is the same until Go 1.28.
+        go: [1.27.x, stable]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go }}
+      - run: go test -race -cover ./...
+
+  fuzz:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [FuzzParseEWKB, FuzzParseWKT, FuzzParseGeoJSON]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 1.27.x
+      - run: go test -run '^$' -fuzz "^${{ matrix.target }}$" -fuzztime 45s .
+
+  integration:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["postgis/postgis:16-3.4", "postgis/postgis:17-3.5", "postgis/postgis:18-3.6"]
+        params: [""]
+        include:
+          # The protocol that connection poolers such as PgBouncer may need.
+          - image: postgis/postgis:17-3.5
+            params: default_query_exec_mode=simple_protocol
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 1.27.x
+          cache-dependency-path: integration/go.sum
+      - run: go test -race ./...
+        working-directory: integration
+        env:
+          POSTGIS_TEST_IMAGES: ${{ matrix.image }}
+          POSTGIS_TEST_PARAMS: ${{ matrix.params }}
+
+  example:
+    runs-on: ubuntu-latest
+    services:
+      postgis:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: laravel
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 1.27.x
+          cache-dependency-path: example/go.sum
+      - run: go test ./...
+        working-directory: example
+        env:
+          DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
