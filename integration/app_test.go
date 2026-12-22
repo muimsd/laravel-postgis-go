@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/pagination"
 	"go.laravel.com/routing"
 	"go.laravel.com/schema"
 	"go.laravel.com/web"
@@ -473,6 +474,10 @@ func TestNearestAndComputedValues(t *testing.T) {
 		page := must[[]Place](t)(model.Query[Place]().Scope(postgis.ByDistance("location", home).OrderBy).Offset(1).Limit(1).Get(ctx))
 		if len(page) != 1 || page[0].Name != "munich" {
 			t.Errorf("the second nearest place is %+v", page)
+		}
+		paginated, err := model.Query[Place]().Scope(postgis.ByDistance("location", home).OrderBy).Paginate(ctx, pagination.Page{Number: 2, Size: 2})
+		if err != nil || paginated.Total() != 5 || len(paginated.Items()) != 2 || paginated.Items()[0].Name != "paris" {
+			t.Errorf("the second page by distance is %+v (%v)", paginated, err)
 		}
 	})
 }

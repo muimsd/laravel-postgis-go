@@ -23,6 +23,10 @@ import (
 // defaultImages are the oldest PostGIS that the package supports and a newer
 // one. POSTGIS_TEST_IMAGES replaces them, separated by commas, such as with
 // imresamu/postgis:17-3.5 on arm64, which postgis/postgis has no image for.
+//
+// POSTGIS_TEST_PARAMS adds parameters to the connection's URL, such as
+// default_query_exec_mode=simple_protocol, which poolers like PgBouncer may
+// need.
 const defaultImages = "postgis/postgis:16-3.4,postgis/postgis:17-3.5"
 
 type server struct {
@@ -72,7 +76,7 @@ func run(m *testing.M) int {
 				return
 			}
 			address, err := c.PortEndpoint(ctx, "5432/tcp", "")
-			servers[i], errs[i] = server{image, "postgres://postgres:password@" + address + "/laravel?sslmode=disable"}, err
+			servers[i], errs[i] = server{image, "postgres://postgres:password@" + address + "/laravel?sslmode=disable&" + os.Getenv("POSTGIS_TEST_PARAMS")}, err
 		})
 	}
 	starting.Wait()

@@ -148,7 +148,7 @@ misspelled one panics with the same message, and a join isn't ambiguous.
 
 ```go
 model.Query[Place]().Scope(postgis.Nearest("location", home, 10).OrderBy).Get(ctx)
-model.Query[Place]().Scope(postgis.ByDistance("location", home).OrderBy).Paginate(r, 15)
+model.Query[Place]().Scope(postgis.ByDistance("location", home).OrderBy).Paginate(r, r.Page(15))
 ```
 
 ### Bounding box

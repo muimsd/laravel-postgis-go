@@ -172,7 +172,7 @@ func (o Order) OrderBy[Q orderable[Q]](q Q) Q {
 // ByDistance sorts rows from the nearest to a shape to the furthest. With a
 // limit, it reads them from a GiST or SP-GiST index in that order:
 //
-//	query.Scope(postgis.ByDistance("location", home).OrderBy).Paginate(r, 15)
+//	query.Scope(postgis.ByDistance("location", home).OrderBy).Paginate(r, r.Page(15))
 //
 // CursorPaginate can't follow this order, since it takes only columns.
 func ByDistance[O Operand](o O, from Shape) Order {
