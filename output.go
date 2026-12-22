@@ -3,6 +3,7 @@ package postgis
 import (
 	"context"
 	"encoding/json/jsontext"
+	"math"
 	"slices"
 
 	"go.laravel.com/db"
@@ -40,7 +41,7 @@ type TileLayer struct {
 	Properties []string
 	// SRID is the SRID of the column. Zero is [WGS84]. A column in another than
 	// WGS84 or [WebMercator] needs a spatial index on
-	// ST_Transform(column, 3857) for the tile to use one.
+	// ST_Transform(column, 4326) for the tile to use one.
 	SRID int
 	// Extent is the width of the tile's grid. Zero is 4096.
 	Extent int
@@ -80,20 +81,16 @@ func (l TileLayer) Render(ctx context.Context, q *db.Query, z, x, y int) ([]byte
 	tile := raw("ST_TileEnvelope(?::int, ?::int, ?::int)", z, x, y)
 	margin := raw("ST_TileEnvelope(?::int, ?::int, ?::int, margin => ?::float8)", z, x, y, float64(buffer)/float64(extent))
 
-	projected, visible := raw("ST_Transform(?::geometry, 3857)", geometry), raw("?", margin)
-	switch srid {
-	case WebMercator:
-		projected = raw("?::geometry", geometry)
-	case WGS84:
+	projected, filtered, visible := raw("?::geometry", geometry), raw("?::geometry", geometry), margin
+	if srid != WebMercator {
+		if srid != WGS84 {
+			filtered = raw("ST_Transform(?::geometry, 4326)", geometry)
+		}
 		// Web Mercator ends before the poles, where PostgreSQL fails to convert
 		// a shape, so leave out what's past the edge of the map.
-		projected = raw("ST_Transform(case when ST_YMin(?::geometry) < -85.06 or ST_YMax(?::geometry) > 85.06 "+
-			"then ST_ClipByBox2D(?::geometry, ST_MakeEnvelope(-180, -85.06, 180, 85.06, 4326)) else ?::geometry end, 3857)", geometry, geometry, geometry, geometry)
-		visible = raw("ST_Transform(?, 4326)", margin)
-	}
-	filtered := projected
-	if srid == WGS84 {
-		filtered = raw("?::geometry", geometry)
+		projected = raw("ST_Transform(case when ST_YMin(?) < -85.06 or ST_YMax(?) > 85.06 "+
+			"then ST_ClipByBox2D(?, ST_MakeEnvelope(-180, -85.06, 180, 85.06, 4326)) else ? end, 3857)", filtered, filtered, filtered, filtered)
+		visible = tileBounds(z, x, y, float64(buffer)/float64(extent))
 	}
 
 	features := db.TableSub(q, "laravel_postgis_source").
@@ -109,6 +106,23 @@ func (l TileLayer) Render(ctx context.Context, q *db.Query, z, x, y int) ([]byte
 	}
 
 	return first[[]byte](ctx, layer)
+}
+
+// tileBounds returns the longitudes and latitudes of a tile with a margin, which
+// is a fraction of its size. It stops at the edge of the map: PostGIS 3.4 lets
+// ST_TileEnvelope go past it, which ST_Transform turns into the other side of
+// the world.
+func tileBounds(z, x, y int, margin float64) db.Expr {
+	tiles := float64(int(1) << z)
+	longitude := func(x float64) float64 { return min(max(x/tiles, 0), 1)*360 - 180 }
+	latitude := func(y float64) float64 {
+		return math.Atan(math.Sinh(math.Pi*(1-2*min(max(y/tiles, 0), 1)))) * 180 / math.Pi
+	}
+	// Rounding mustn't lose a shape on the edge.
+	margin += 1e-6
+
+	return raw("ST_MakeEnvelope(?::float8, ?::float8, ?::float8, ?::float8, 4326)",
+		longitude(float64(x)-margin), latitude(float64(y)+1+margin), longitude(float64(x)+1+margin), latitude(float64(y)-margin))
 }
 
 // properties returns the columns of a feature, each once.
@@ -186,7 +200,7 @@ func (f FeatureCollection) Render(ctx context.Context, q *db.Query) (jsontext.Va
 		for _, property := range f.Properties[1:] {
 			list = raw("?, ?", list, name(property))
 		}
-		fields = raw("(select to_json(properties) from (select ?) as properties)", list)
+		fields = raw("(select to_json(laravel_postgis_properties) from (select ?) as laravel_postgis_properties)", list)
 	}
 
 	rows := db.TableSub(q, "laravel_postgis_source").SelectRaw(

@@ -143,6 +143,11 @@ func Select[T any](b *model.Builder[T], values ...Computed) *db.Query {
 	}
 	q := b.Select(names...)
 	c := columnsOf(b)
+	// The builder's Select reads the rows of a union from a subquery. Only its
+	// unexported field says that it has one.
+	if unioned := reflect.ValueOf(b).Elem().FieldByName("unioned"); unioned.Kind() == reflect.Bool {
+		c.unqualified = unioned.Bool()
+	}
 	for _, value := range values {
 		q = q.SelectRaw("?", value.expr(c))
 	}

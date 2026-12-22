@@ -29,6 +29,9 @@ type columns struct {
 	model *modelColumns
 	// check panics as the builder does when the model has no such column.
 	check func(name string)
+	// unqualified leaves the table out of the model's columns, which the rows
+	// of a union don't have.
+	unqualified bool
 }
 
 type modelColumns struct {
@@ -123,7 +126,12 @@ func (c *columns) column(name string) rendered {
 	}
 	c.check(name)
 
-	return rendered{sql: identifier(table + "." + column), kind: c.model.kinds[column], column: name, model: c.model.name}
+	from := identifier(table + "." + column)
+	if c.unqualified {
+		from = identifier(column)
+	}
+
+	return rendered{sql: from, kind: c.model.kinds[column], column: name, model: c.model.name}
 }
 
 // rendered is an operand's SQL.

@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	postgis "github.com/muimsd/laravel-postgis-go"
@@ -28,11 +29,12 @@ type NearbyPlace struct {
 // metres, for a request such as /places/nearest?at=POINT(13.405 52.52).
 func Example_nearest() {
 	_ = func(r *web.Request) *web.Response {
-		type search struct {
+		var filters struct {
 			At postgis.Geography[postgis.Point] `json:"at"`
 		}
-		filters, err := r.Query[search]()
-		if err != nil {
+		// Without Required, Laravel would ignore a point that it can't read and
+		// search from 0, 0.
+		if err := r.QueryInto(&filters, rule.Field(&filters.At, rule.Required)); err != nil {
 			return web.Fail(err)
 		}
 

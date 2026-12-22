@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/pagination"
 	"go.laravel.com/routing"
 	"go.laravel.com/schema"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	postgis "github.com/muimsd/laravel-postgis-go"
@@ -127,6 +128,15 @@ func routes(route *routing.Router, _ *config.Config) {
 			return web.Fail(err)
 		}
 		return web.Created(place)
+	})
+	route.Get("/nearest", func(r *web.Request) *web.Response {
+		var filters struct {
+			At postgis.Geography[postgis.Point] `json:"at"`
+		}
+		if err := r.QueryInto(&filters, rule.Field(&filters.At, rule.Required)); err != nil {
+			return web.Fail(err)
+		}
+		return web.JSON(filters.At)
 	})
 	route.Post("/text", func(r *web.Request) *web.Response {
 		input, err := r.Validate[placeAsText]()
@@ -475,6 +485,11 @@ func TestNearestAndComputedValues(t *testing.T) {
 		if len(page) != 1 || page[0].Name != "munich" {
 			t.Errorf("the second nearest place is %+v", page)
 		}
+		either := model.Query[Place]().WhereEq("name", "munich").Union(model.Query[Place]().WhereEq("name", "paris"))
+		union := must[[]NearbyPlace](t)(postgis.Select(either, postgis.Distance("location", home).As("distance")).OrderBy("distance").Get[NearbyPlace](ctx))
+		if len(union) != 2 || union[0].Name != "munich" || union[0].Distance == 0 {
+			t.Errorf("the distances of a union are %+v", union)
+		}
 		paginated, err := model.Query[Place]().Scope(postgis.ByDistance("location", home).OrderBy).Paginate(ctx, pagination.Page{Number: 2, Size: 2})
 		if err != nil || paginated.Total() != 5 || len(paginated.Items()) != 2 || paginated.Items()[0].Name != "paris" {
 			t.Errorf("the second page by distance is %+v (%v)", paginated, err)
@@ -560,6 +575,8 @@ func TestHandlersServeGeoJSONAndTiles(t *testing.T) {
 			"text":       "here",
 			"no numbers": map[string]any{"type": "Point", "coordinates": []any{1, nil}},
 			"nothing":    map[string]any{},
+			"empty":      map[string]any{"type": "Point", "coordinates": []any{}},
+			"other crs":  map[string]any{"type": "Point", "coordinates": []any{1, 2}, "crs": map[string]any{"type": "name", "properties": map[string]any{"name": "EPSG:3857"}}},
 			"swapped":    map[string]any{"type": "Point", "coordinates": []any{52, 113}},
 		} {
 			res := client.PostJSON("/api/places", map[string]any{"name": "bad", "location": location})
@@ -567,6 +584,13 @@ func TestHandlersServeGeoJSONAndTiles(t *testing.T) {
 				t.Errorf("posting %s as a location answered %d: %s", name, res.Status, res.Body)
 			}
 		}
+
+		for _, query := range []string{"", "?bbox=abc", "?bbox=13,55,14,52"} {
+			client.Get("/api/places" + query).AssertBadRequest()
+		}
+		client.Get("/api/nearest?at=POINT(1%202)").AssertOK().AssertJSONPath("coordinates", []any{1, 2})
+		client.Get("/api/nearest?at=garbage").AssertBadRequest()
+		client.Get("/api/nearest").AssertBadRequest()
 
 		client.PostJSON("/api/places", map[string]any{"name": "missing"}).AssertStatus(http.StatusUnprocessableEntity)
 
@@ -585,6 +609,16 @@ func TestHandlersServeGeoJSONAndTiles(t *testing.T) {
 		}
 		if body := string(client.Get("/api/tiles/4/8/5").AssertOK().Body); !strings.Contains(body, "berlin") || strings.Contains(body, "samoa") {
 			t.Errorf("Germany's tile is %q", body)
+		}
+		// Tiles at the edge of the map, whose margin goes past it.
+		for path, want := range map[string][]string{"1/0/0": {"paris"}, "1/1/0": {"berlin", "munich", "paris"}, "1/0/1": {"samoa"}, "1/1/1": {"fiji"}} {
+			res := client.Get("/api/tiles/" + path)
+			for _, name := range want {
+				// Paris is 2.35 degrees past the edge of the first tile, inside its margin.
+				if res.Status != http.StatusOK || !strings.Contains(string(res.Body), name) {
+					t.Errorf("the tile %s doesn't have %s: %d %q", path, name, res.Status, res.Body)
+				}
+			}
 		}
 		client.Get("/api/tiles/4/0/0").AssertStatus(http.StatusNoContent)
 		client.Get("/api/tiles/1/5/5").AssertBadRequest()
@@ -607,7 +641,7 @@ func TestOutputsTakeModelQueriesAndOtherShapes(t *testing.T) {
 		}
 
 		// Columns in other SRIDs, one of which the map doesn't use.
-		for _, srid := range []int{postgis.WebMercator, 25833} {
+		for _, srid := range []int{postgis.WebMercator, 25833, 4269} {
 			source := db.Table("places").SelectRaw("name, ST_Transform(entrance, ?::int) as shape", srid)
 			tile, err := postgis.TileLayer{Name: "points", Geometry: "shape", Properties: []string{"name"}, SRID: srid}.Render(ctx, source, 6, 34, 20)
 			if err != nil || !strings.Contains(string(tile), "south") {
@@ -617,6 +651,18 @@ func TestOutputsTakeModelQueriesAndOtherShapes(t *testing.T) {
 			if err != nil || !strings.Contains(string(collection), "[13.405,52.52]") {
 				t.Errorf("the collection of an SRID %d column is %s (%v)", srid, collection, err)
 			}
+		}
+
+		// NAD 83 is in degrees too, so a shape can reach its pole.
+		polar := db.Table("places").SelectRaw("name, ST_Transform(footprint, 4269) as shape")
+		if tile, err := (postgis.TileLayer{Name: "areas", Geometry: "shape", Properties: []string{"name"}, SRID: 4269}).Render(ctx, polar, 1, 0, 1); err != nil || !strings.Contains(string(tile), "south") {
+			t.Errorf("the tile of a polar area in NAD 83 is %q (%v)", tile, err)
+		}
+
+		named, err := postgis.FeatureCollection{Geometry: "entrance", Properties: []string{"id", "properties"}}.
+			Render(ctx, db.Table("places").SelectRaw("id, entrance, 'x' as properties"))
+		if err != nil || !strings.Contains(string(named), `"properties":"x"`) || !strings.Contains(string(named), `"id":`) {
+			t.Errorf("a property named properties gives %s (%v)", named, err)
 		}
 
 		collection := must[[]byte](t)(func() ([]byte, error) {

@@ -17,7 +17,7 @@ func TestBoundsReadAndWriteText(t *testing.T) {
 	if text, err := b.MarshalText(); err != nil || string(text) != "13.1,52.3,13.8,52.7" {
 		t.Errorf("the bounds are written as %s (%v)", text, err)
 	}
-	for _, text := range []string{"", "1,2,3", "1,2,3,4,5", "a,b,c,d", "NaN,0,1,1", "0,0,Inf,1", "0,5,1,1"} {
+	for _, text := range []string{"", "1,2,3", "1,2,3,4,5", "a,b,c,d", "NaN,0,1,1", "0,0,Inf,1", "0,5,1,1", "0,0,0,0"} {
 		if _, err := postgis.ParseBounds(text); err == nil || web.StatusOf(err) != 400 {
 			t.Errorf("ParseBounds(%q) gives %v, want a 400 error", text, err)
 		}

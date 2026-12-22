@@ -71,12 +71,9 @@ func (g Geography[T]) shape() operand {
 
 func (Geography[T]) isGeography() {}
 
-// checkLatitudes returns an error when g is in [WGS84] and reaches beyond a
-// pole.
+// checkLatitudes returns an error when g, whose coordinates are longitudes and
+// latitudes, reaches beyond a pole.
 func checkLatitudes(g Geometry) error {
-	if g.SRID() != WGS84 {
-		return nil
-	}
 	if c, ok := findCoord(g, func(c Coord) bool { return c.Y < -90 || c.Y > 90 }); ok {
 		return fmt.Errorf("postgis: a latitude of %v is beyond a pole: a point is a longitude and then a latitude", c.Y)
 	}

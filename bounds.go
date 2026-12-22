@@ -21,6 +21,9 @@ import (
 //
 // A West greater than East crosses the 180th meridian. Longitudes beyond it,
 // which a map that has been panned around the world sends, are wrapped.
+//
+// The zero Bounds is none, and an error to use. A query string without bounds,
+// or with some that Laravel can't read and so ignores, leaves the field at that.
 type Bounds struct {
 	West, South, East, North float64
 	// SRID is the reference system of the numbers. Zero is [WGS84]. In any
@@ -93,6 +96,9 @@ func (b Bounds) boxes() ([]box, error) {
 		if math.IsNaN(v) || math.IsInf(v, 0) {
 			return nil, inputError("bounds are finite numbers, not %v", v)
 		}
+	}
+	if b == (Bounds{SRID: b.SRID}) {
+		return nil, inputError("the bounds are missing, or aren't west,south,east,north")
 	}
 	if b.South > b.North {
 		return nil, inputError("the bounds' south, %v, is north of their north, %v", b.South, b.North)

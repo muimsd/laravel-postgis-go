@@ -105,7 +105,9 @@ func appendPosition(out []byte, c Coord, layout Layout) ([]byte, error) {
 
 // ParseGeoJSON reads a GeoJSON geometry (RFC 7946), whose SRID is [WGS84]. Its
 // layout is [XYZ] when its positions have a height. It returns an error for a
-// Feature or a FeatureCollection, which hold geometries but aren't ones.
+// Feature or a FeatureCollection, which hold geometries but aren't ones, and for
+// a "crs" member that names another reference system, as PostGIS writes for one:
+// convert the geometry with ST_Transform first.
 func ParseGeoJSON(data []byte) (Geometry, error) {
 	r := &geoJSONReader{}
 	g, err := r.geometry(data, 0)
@@ -147,9 +149,21 @@ func (r *geoJSONReader) geometry(data []byte, depth int) (Geometry, error) {
 		Type        string           `json:"type"`
 		Coordinates jsontext.Value   `json:"coordinates"`
 		Geometries  []jsontext.Value `json:"geometries"`
+		CRS         *struct {
+			Properties struct {
+				Name string `json:"name"`
+			} `json:"properties"`
+		} `json:"crs"`
 	}
 	if err := json.Unmarshal(data, &object); err != nil {
 		return nil, err
+	}
+	if object.CRS != nil {
+		switch name := object.CRS.Properties.Name; name {
+		case "EPSG:4326", "urn:ogc:def:crs:EPSG::4326", "urn:ogc:def:crs:OGC:1.3:CRS84", "urn:ogc:def:crs:OGC::CRS84":
+		default:
+			return nil, fmt.Errorf("its crs is %q, but GeoJSON is in WGS 84", name)
+		}
 	}
 
 	switch object.Type {

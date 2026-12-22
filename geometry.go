@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"reflect"
 	"slices"
 )
 
@@ -248,12 +249,20 @@ func NewPolygon(rings ...[]Coord) Polygon { return Polygon{Rings: rings} }
 // Ring returns coords as a closed ring, adding the first position to the end
 // unless it's there already.
 func Ring(coords ...Coord) []Coord {
-	if len(coords) == 0 || coords[0] == coords[len(coords)-1] && len(coords) > 1 {
+	if len(coords) == 0 || len(coords) > 1 && isClosed(coords) {
 		return coords
 	}
 	ring := make([]Coord, 0, len(coords)+1)
 
 	return append(append(ring, coords...), coords[0])
+}
+
+// isClosed reports whether a ring ends where it starts. As in PostGIS, its two
+// ends may have different measures.
+func isClosed(ring []Coord) bool {
+	first, last := ring[0], ring[len(ring)-1]
+
+	return first.X == last.X && first.Y == last.Y && first.Z == last.Z
 }
 
 // MultiPoint is a set of positions.
@@ -298,9 +307,12 @@ type GeometryCollection struct {
 // layout of the first. A collection whose geometries differ in either is an
 // error when it's written.
 func NewGeometryCollection(geometries ...Geometry) GeometryCollection {
-	c := GeometryCollection{Geometries: geometries}
-	if len(geometries) > 0 && geometries[0] != nil {
-		c.header = geometries[0].head()
+	c := GeometryCollection{Geometries: slices.Clone(geometries)}
+	for i, g := range c.Geometries {
+		c.Geometries[i] = deref(g)
+	}
+	if len(c.Geometries) > 0 && c.Geometries[0] != nil {
+		c.header = c.Geometries[0].head()
 	}
 
 	return c
@@ -319,7 +331,7 @@ func (c GeometryCollection) withHeader(h header) GeometryCollection {
 // withHeader returns a copy of g with h, or g itself when it isn't a geometry
 // that [unwrap] takes.
 func withHeader(g Geometry, h header) Geometry {
-	switch g := g.(type) {
+	switch g := deref(g).(type) {
 	case Point:
 		g.header = h
 		return g
@@ -362,9 +374,24 @@ type AnyGeometry struct {
 	V Geometry
 }
 
+// deref returns the geometry that a pointer, such as a nullable field, points
+// to, or nil for a nil pointer. It returns anything else as it is.
+func deref(g Geometry) Geometry {
+	v := reflect.ValueOf(g)
+	if v.Kind() != reflect.Pointer {
+		return g
+	}
+	if v.IsNil() {
+		return nil
+	}
+
+	return v.Elem().Interface().(Geometry)
+}
+
 // unwrap returns the geometry that g holds: itself, or an [AnyGeometry]'s.
 func unwrap(g Geometry) (Geometry, error) {
 	for {
+		g = deref(g)
 		held, ok := g.(AnyGeometry)
 		if !ok {
 			break

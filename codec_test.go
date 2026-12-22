@@ -183,6 +183,9 @@ func TestInvalidShapesAreNotWritten(t *testing.T) {
 	if _, err := postgis.NewGeography(postgis.NewPoint(52, 113)).Value(); err == nil {
 		t.Error("a geography beyond the pole was written")
 	}
+	if _, err := postgis.NewGeography(postgis.NewPoint(52, 113).WithSRID(postgis.NoSRID)).Value(); err == nil {
+		t.Error("a geography beyond the pole without an SRID was written")
+	}
 }
 
 func TestParsersRefuseWhatIsNotAGeometry(t *testing.T) {
@@ -194,6 +197,52 @@ func TestParsersRefuseWhatIsNotAGeometry(t *testing.T) {
 	for _, text := range []string{``, `null`, `[]`, `{}`, `{"type":"Point"}`, `{"type":"Point","coordinates":[1]}`, `{"type":"Point","coordinates":[1,null]}`, `{"type":"Point","coordinates":["1","2"]}`, `{"type":"Feature","geometry":null}`, `{"type":"LineString","coordinates":[[1,2]]}`, `{"type":"Polygon","coordinates":[[[0,0],[1,1],[2,2],[3,3]]]}`} {
 		if g, err := postgis.ParseGeoJSON([]byte(text)); err == nil {
 			t.Errorf("ParseGeoJSON(%s) = %v", text, g)
+		}
+	}
+}
+
+func TestPointersAreTheGeometryTheyPointTo(t *testing.T) {
+	area := postgis.NewPolygon(postgis.Ring(postgis.XYCoords([][2]float64{{0, 0}, {1, 0}, {1, 1}})...)).WithSRID(25833)
+	var none *postgis.Polygon
+	if got, want := postgis.EWKT(&area), postgis.EWKT(area); got != want {
+		t.Errorf("a pointer is written as %s, want %s", got, want)
+	}
+	if postgis.WKT(none) != "<nil>" || postgis.EWKT(none) != "<nil>" || postgis.EWKT(nil) != "<nil>" {
+		t.Errorf("no geometry is written as %s and %s", postgis.WKT(none), postgis.EWKT(none))
+	}
+	if _, err := postgis.EWKB(postgis.AnyGeometry{V: none}); err == nil {
+		t.Error("a nil geometry was encoded")
+	}
+	if c := postgis.NewGeometryCollection(&area); !reflect.DeepEqual(c, postgis.NewGeometryCollection(area)) || c.SRID() != 25833 {
+		t.Errorf("a collection of a pointer is %v", c)
+	}
+	if _, err := postgis.EWKB(postgis.NewGeometryCollection(none)); err == nil {
+		t.Error("a collection of a nil geometry was encoded")
+	}
+}
+
+func TestRingsCloseByPosition(t *testing.T) {
+	g, err := postgis.ParseWKT("POLYGON M ((0 0 0, 1 0 1, 1 1 2, 0 0 3))")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ring := g.(postgis.Polygon).Rings[0]
+	if closed := postgis.Ring(ring...); len(closed) != 4 {
+		t.Errorf("closing a closed ring gives %v", closed)
+	}
+	if _, err := postgis.ParseWKT("POLYGON Z ((0 0 0, 1 0 1, 1 1 2, 0 0 3))"); err == nil {
+		t.Error("a ring that ends at another height was read")
+	}
+	if _, err := postgis.ParseGeoJSON([]byte(`{"type":"Polygon","coordinates":[[]]}`)); err == nil {
+		t.Error("a ring without positions was read")
+	}
+}
+
+func TestGeoJSONIsOnlyInWGS84(t *testing.T) {
+	for name, ok := range map[string]bool{`"EPSG:4326"`: true, `"urn:ogc:def:crs:OGC:1.3:CRS84"`: true, `"EPSG:3857"`: false, `""`: false} {
+		_, err := postgis.ParseGeoJSON([]byte(`{"type":"Point","crs":{"type":"name","properties":{"name":` + name + `}},"coordinates":[1,2]}`))
+		if (err == nil) != ok {
+			t.Errorf("GeoJSON with the crs %s gives %v", name, err)
 		}
 	}
 }

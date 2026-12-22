@@ -70,7 +70,7 @@ type StorePlace struct {
 	Location postgis.Input[postgis.Point] `json:"location"` // GeoJSON
 }
 
-form, err := r.Validate[StorePlace]() // 422 unless it's a GeoJSON Point
+form, err := r.Validate[StorePlace]() // 422 unless it's a GeoJSON Point with coordinates
 location, err := form.Location.Geometry()
 ```
 
@@ -159,7 +159,10 @@ postgis.InBounds("location", postgis.Bounds{West: 13, South: 52, East: 14, North
 
 Always compared as geometry, because geography boxes return wrong results. `West > East`
 crosses the antimeridian and becomes two boxes. `Bounds` reads `west,south,east,north`
-from a query string, and bounds that make no sense are a 400.
+from a query string. Missing or unreadable bounds are a 400 when the query runs.
+
+Laravel ignores an optional query parameter that it can't read, so make a geometry in a
+query string `rule.Required`; otherwise a bad one becomes the point 0, 0.
 
 ### Computed values
 

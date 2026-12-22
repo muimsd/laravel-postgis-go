@@ -28,8 +28,8 @@ import (
 //		return web.Fail(err)
 //	}
 //
-// A request without the field, or with another type of geometry in it, fails
-// validation. Declare the field as a pointer when it's optional.
+// A request without the field, or with an empty geometry or another type in it,
+// fails validation. Declare the field as a pointer when it's optional.
 //
 // Every number and position counts toward SERVER_MAX_INPUT_VARS, which is 1000
 // unless the application sets it, so an area of more than about 330 positions
@@ -37,11 +37,14 @@ import (
 //
 // Laravel fills a form's fields itself rather than through UnmarshalJSON, so a
 // geometry type such as [Point] can't be a form field for GeoJSON. There, it
-// reads only text, as WKT.
+// reads only text, as WKT. In a query string, add rule.Required to one, because
+// Laravel ignores an optional value that it can't read, which leaves the point
+// 0, 0.
 type Input[T Geometry] struct {
 	Type        string `json:"type"`
 	Coordinates any    `json:"coordinates,omitzero"`
 	Geometries  any    `json:"geometries,omitzero"`
+	CRS         any    `json:"crs,omitzero"`
 }
 
 // Rules checks that the input is a geometry of type T.
@@ -68,6 +71,9 @@ func (i Input[T]) Geometry() (T, error) {
 			err = inner.Err
 		}
 		return zero, inputError("%s", strings.TrimPrefix(err.Error(), "postgis: "))
+	}
+	if g.IsEmpty() {
+		return zero, inputError("the geometry has no coordinates")
 	}
 	if err := checkLatitudes(g); err != nil {
 		return zero, inputError("%s", strings.TrimPrefix(err.Error(), "postgis: "))

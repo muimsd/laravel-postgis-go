@@ -22,12 +22,12 @@ func WKT(g Geometry) string {
 // "SRID=4326;POINT (13.405 52.52)". The SRID of a geometry with [NoSRID] is 0,
 // since [ParseWKT] takes text without one as [WGS84].
 func EWKT(g Geometry) string {
-	text := WKT(g)
-	if g == nil {
-		return text
+	g, err := unwrap(g)
+	if err != nil {
+		return "<nil>"
 	}
 
-	return "SRID=" + strconv.Itoa(g.SRID()) + ";" + text
+	return "SRID=" + strconv.Itoa(g.SRID()) + ";" + WKT(g)
 }
 
 func appendWKT(out []byte, g Geometry) []byte {
@@ -415,7 +415,8 @@ func checkParts(g Geometry) error {
 		for _, ring := range rings {
 			switch {
 			case len(ring) == 0:
-			case ring[0] != ring[len(ring)-1]:
+				return errors.New("a polygon's ring has at least four positions, but this one has none")
+			case !isClosed(ring):
 				return errors.New("a polygon's ring ends where it starts, but this one doesn't")
 			case len(ring) < 4:
 				return fmt.Errorf("a polygon's ring has at least four positions, but this one has %d", len(ring))
