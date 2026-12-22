@@ -1,8 +1,8 @@
-# Proposed public API (v0.1)
+# Public API (v0.1)
 
-A proposal for review. Nothing here is implemented. The query shapes (`.Where`,
-`.OrderBy`, `Select`) were compiled and run as stubs against framework v0.4.0; the rest
-is design. Evidence is in [RESEARCH.md](RESEARCH.md).
+The design that phase 1 implements, on framework v0.4.0. The doc comments are the
+reference. Evidence for the choices is in [RESEARCH.md](RESEARCH.md), and what changed
+since the proposal is [at the end](#changes-since-the-proposal).
 
 ```go
 import "github.com/muimsd/laravel-postgis-go" // package postgis
@@ -49,6 +49,9 @@ p.SRID() // 25833
 - The default is 4326, including for a literal such as `postgis.Point{X: 1, Y: 2}`.
   `WithSRID(postgis.NoSRID)` is explicit, because PostGIS silently accepts SRID 0 into a
   4326 column.
+- `EWKT` writes `SRID=0;` for `NoSRID`, so that it never reads back as 4326.
+- A `GeometryCollection` gives its members its own SRID and layout.
+- NaN and infinite coordinates are errors, both to write and to read.
 - GeoJSON output for any other SRID is an error, since RFC 7946 is WGS 84 only.
   Transform first.
 
@@ -58,6 +61,25 @@ p.SRID() // 25833
 g, err := postgis.ParseWKT("SRID=4326;POINT(1 2)") // also ParseEWKB, ParseGeoJSON
 postgis.WKT(g); postgis.EWKT(g); postgis.EWKB(g); postgis.GeoJSON(g)
 ```
+
+### Requests
+
+```go
+type StorePlace struct {
+	Name     string                       `json:"name"`
+	Location postgis.Input[postgis.Point] `json:"location"` // GeoJSON
+}
+
+form, err := r.Validate[StorePlace]() // 422 unless it's a GeoJSON Point
+location, err := form.Location.Geometry()
+```
+
+Laravel's form binder fills fields itself and never calls `UnmarshalJSON`, so a bare
+`Point` in a form can't take GeoJSON. There it reads WKT text and rejects an object,
+rather than become the point 0, 0. `r.JSON[T]()` does decode GeoJSON into the types.
+
+A form may hold 1,000 inputs by default (`SERVER_MAX_INPUT_VARS`), which is an area of
+about 330 positions.
 
 ## 2. Migrations
 
@@ -78,7 +100,7 @@ func createPlacesTable(ctx context.Context) error {
 	}
 
 	return postgis.SetColumnTypes(ctx, "places",
-		postgis.GeographyColumn("location", postgis.TypePoint, 4326),
+		postgis.GeographyColumn("location", postgis.TypePoint),
 		postgis.GeometryColumn("footprint", postgis.TypePolygon, 4326),
 	)
 }
@@ -114,9 +136,13 @@ Combine predicates with `.And`, `.Or` and `postgis.Not`.
 | Predicate | Geography | Uses a spatial index |
 | --- | --- | --- |
 | `DWithin`, `Intersects`, `Covers`, `CoveredBy` | Yes | Yes |
-| `Contains`, `Within`, `Touches`, `Crosses`, `Overlaps`, `Equals` | No | Yes |
+| `Contains`, `Within`, `Touches`, `Crosses`, `Overlaps` | No | Yes |
+| `Equals` | No | Yes, but PostGIS fails with a BRIN index |
 | `Disjoint` | No | **No** |
 | `InBounds` | Compared as geometry | Yes; geography needs `CreateBoundsIndex` |
+
+In a model query, a column is checked and qualified as the ORM's own methods do: a
+misspelled one panics with the same message, and a join isn't ambiguous.
 
 ### Nearest
 
@@ -132,7 +158,8 @@ postgis.InBounds("location", postgis.Bounds{West: 13, South: 52, East: 14, North
 ```
 
 Always compared as geometry, because geography boxes return wrong results. `West > East`
-crosses the antimeridian and becomes two boxes.
+crosses the antimeridian and becomes two boxes. `Bounds` reads `west,south,east,north`
+from a query string, and bounds that make no sense are a 400.
 
 ### Computed values
 
@@ -159,7 +186,7 @@ Expressions: `Distance`, `Length`, `Area`, `Perimeter`, `Transform`, `Buffer`,
 
 ```go
 postgis.Func("ST_HausdorffDistance", postgis.Col("path"), route).As("deviation")
-postgis.Func("ST_IsValid", postgis.Col("footprint")).Where
+postgis.Func("ST_IsValid", postgis.Col("footprint")).Predicate().Where
 ```
 
 Function names must be plain identifiers, columns are quoted, everything else is bound.
@@ -167,15 +194,14 @@ Function names must be plain identifiers, columns are quoted, everything else is
 ## 4. GeoJSON and vector tiles
 
 ```go
-func Tile(r *web.Request) *web.Response // full handler in example/
-
+// Full handlers are in example_test.go.
 tile, err := postgis.TileLayer{
 	Name: "places", Geometry: "location", ID: "id", Properties: []string{"name"},
 }.Render(ctx, db.Table("places"), z, x, y) // []byte
 
 fc, err := postgis.FeatureCollection{
 	Geometry: "location", ID: "id", Properties: []string{"name"},
-}.Render(ctx, db.Table("places").Limit(1000)) // JSON
+}.Render(ctx, db.Table("places").Limit(1000)) // jsontext.Value, for web.JSON
 ```
 
 Properties are an explicit list, so adding a private column to a table never publishes it
@@ -187,9 +213,10 @@ on a map.
 - A distance filter compiles to `ST_DWithin`. There is no `Distance(...) < x` helper.
 - SRIDs are never converted implicitly. PostGIS rejects a mismatch, and `Transform` is
   the way through.
-- **Known trap:** a `Geography` argument against a `geometry` column is valid SQL, but
-  skips the index. Match the argument to the column. The package cannot see the column's
-  type from its name.
+- A `Geography` value against a `geometry` column is valid SQL, but skips the index. In a
+  model query this panics and names the fix, since the model's field says what the column
+  is. In a `db.Table` query the package can't see the type, so match them yourself.
+- A geometry-only function on a geography column panics the same way.
 
 ## 6. Codec: write it in-house
 
@@ -207,13 +234,12 @@ the WKT and GeoJSON parsers too.
 
 Adapters for orb or go-geom could come later as separate modules.
 
-## Decisions for you
+## Changes since the proposal
 
-1. **Field types.** Bare types for geometry with a `Geography[T]` wrapper, as above, or
-   wrappers for both? I recommend the first: less nesting, and one way to write each.
-2. **`.Where` / `.OrderBy` suffix.** I recommend it over explicit type arguments.
-3. **In-house codec.** I recommend yes.
-4. **Go support.** v0.1 supports Go 1.27 only, because the framework does. CI would add
-   1.28 when it ships.
-5. **Test dependency.** `testcontainers-go` would be a test-only entry in `go.mod`. I
-   suggest putting integration tests in a nested module so users never download it.
+- Columns are validated through the model, which also catches the geography and geometry
+  mismatch that the proposal called undetectable.
+- `Input[T]` is new, because the form binder ignores `UnmarshalJSON`.
+- `GeographyColumn` has no SRID argument: v0.1 supports 4326 only.
+- A boolean `Func` needs `.Predicate()` before `.Where`, so that only conditions have a
+  `Where` method.
+- `Input`, `Bounds` and `TileLayer` report bad requests as `*InputError`, a 400.
