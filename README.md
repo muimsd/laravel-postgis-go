@@ -265,6 +265,6 @@ The package follows [semantic versioning](https://semver.org). Before 1.0, a min
 ## More
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to run the tests.
-- [API.md](API.md) and [RESEARCH.md](RESEARCH.md): the design and the evidence behind it.
+- [docs/API.md](docs/API.md) and [docs/RESEARCH.md](docs/RESEARCH.md): the design and the evidence behind it.
 
 This is a community package, not made or endorsed by Laravel. It's open source under the [MIT license](LICENSE).
