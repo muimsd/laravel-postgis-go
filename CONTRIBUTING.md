@@ -12,6 +12,7 @@ A useful bug report has the versions of Laravel Go, PostGIS (`select postgis_ful
 | `integration/` | Tests in a Laravel application on real PostGIS, in a module of its own so that users don't download testcontainers |
 | `example/` | The example application, also a module of its own |
 | `testdata/` | Geometries that PostGIS wrote, and inputs that fuzzing found |
+| `docs/` | The design, the research behind it, and a draft issue for Laravel |
 
 ## Tests
 
