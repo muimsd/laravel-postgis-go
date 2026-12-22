@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Places</title>
+        <link rel="icon" href="data:,">
+        <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.css">
+        <style>
+            body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #1c2833; }
+            #map { position: absolute; inset: 0; }
+            aside {
+                position: absolute; top: 12px; left: 12px; width: 260px; max-width: calc(100% - 56px);
+                box-sizing: border-box; padding: 14px 16px; background: #fff; border-radius: 6px;
+                box-shadow: 0 1px 4px rgb(0 0 0 / .3);
+            }
+            h1 { margin: 0; font-size: 17px; }
+            p { margin: 4px 0 0; }
+            ol { margin: 8px 0 0; padding: 0; list-style: none; }
+            li { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #e3e7ea; padding: 4px 0; }
+            li span:last-child { color: #566573; font-variant-numeric: tabular-nums; }
+        </style>
+    </head>
+    <body>
+        <div id="map"></div>
+        <aside>
+            <h1>Places</h1>
+            <p id="count" role="status">Loading the map…</p>
+            <p id="hint">Click the map to list the five nearest places.</p>
+            <ol id="nearest"></ol>
+        </aside>
+
+        <script type="module">
+            import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.mjs';
+
+            const count = document.getElementById('count');
+            const hint = document.getElementById('hint');
+            const list = document.getElementById('nearest');
+
+            const map = new maplibregl.Map({
+                container: 'map',
+                style: 'https://demotiles.maplibre.org/style.json',
+                center: [10, 35],
+                zoom: 2,
+            });
+            map.addControl(new maplibregl.NavigationControl());
+
+            // Each path has one request at a time: a new one cancels the last, so
+            // that a slow answer never replaces a newer one.
+            const pending = new Map();
+
+            async function getJSON(path, query) {
+                pending.get(path)?.abort();
+                const controller = new AbortController();
+                pending.set(path, controller);
+                const response = await fetch(`${path}?${new URLSearchParams(query)}`, {
+                    headers: { Accept: 'application/json' },
+                    signal: controller.signal,
+                });
+                if (!response.ok) {
+                    throw new Error(`${path} answered ${response.status}`);
+                }
+
+                return response.json();
+            }
+
+            // GET /api/places?bbox=… counts what's in view, as GeoJSON.
+            async function countInView() {
+                const bounds = map.getBounds();
+                const bbox = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()].join(',');
+                try {
+                    const { features } = await getJSON('/api/places', { bbox });
+                    count.textContent = `${features.length} in view`;
+                } catch (error) {
+                    if (error.name === 'AbortError') return;
+                    count.textContent = `The places in view didn't load: ${error.message}`;
+                }
+            }
+
+            // GET /api/places/nearest?at=POINT(…) lists the places by distance.
+            async function showNearest({ lng, lat }) {
+                try {
+                    const places = await getJSON('/api/places/nearest', { at: `POINT(${lng} ${lat})` });
+                    hint.textContent = 'Nearest to where you clicked:';
+                    list.replaceChildren(...places.map((place) => {
+                        const item = document.createElement('li');
+                        for (const text of [place.name, `${Math.round(place.distance / 1000).toLocaleString()} km`]) {
+                            item.append(Object.assign(document.createElement('span'), { textContent: text }));
+                        }
+
+                        return item;
+                    }));
+                    map.getSource('nearest').setData({
+                        type: 'FeatureCollection',
+                        features: places.map((place) => ({ type: 'Feature', properties: {}, geometry: place.location })),
+                    });
+                } catch (error) {
+                    if (error.name === 'AbortError') return;
+                    hint.textContent = `The nearest places didn't load: ${error.message}`;
+                }
+            }
+
+            map.on('load', () => {
+                map.addSource('places', { type: 'vector', tiles: [`${location.origin}/api/tiles/{z}/{x}/{y}`], maxzoom: 14 });
+                map.addSource('nearest', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+                map.addLayer({
+                    id: 'nearest', type: 'circle', source: 'nearest',
+                    paint: { 'circle-radius': 12, 'circle-color': '#f4b400', 'circle-opacity': 0.7 },
+                });
+                map.addLayer({
+                    id: 'places', type: 'circle', source: 'places', 'source-layer': 'places',
+                    paint: { 'circle-radius': 5, 'circle-color': '#c0392b', 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff' },
+                });
+                map.on('moveend', countInView);
+                map.on('click', (event) => showNearest(event.lngLat.wrap()));
+                countInView();
+            });
+        </script>
+    </body>
+</html>

@@ -48,7 +48,8 @@ func (p Point) MarshalJSON() ([]byte, error) { return GeoJSON(p) }
 // UnmarshalJSON reads a GeoJSON Point.
 func (p *Point) UnmarshalJSON(data []byte) error { return unmarshal(p, data) }
 
-// UnmarshalText reads a Point as [ParseWKT] does, such as from a query string.
+// UnmarshalText reads a Point as [ParseWKT] does, such as from a query
+// string. An empty one is an error.
 func (p *Point) UnmarshalText(text []byte) error { return unmarshalText(p, text) }
 
 func (p Point) head() header   { return p.header }
@@ -97,7 +98,8 @@ func (l LineString) MarshalJSON() ([]byte, error) { return GeoJSON(l) }
 // UnmarshalJSON reads a GeoJSON LineString.
 func (l *LineString) UnmarshalJSON(data []byte) error { return unmarshal(l, data) }
 
-// UnmarshalText reads a LineString as [ParseWKT] does, such as from a query string.
+// UnmarshalText reads a LineString as [ParseWKT] does, such as from a query
+// string. An empty one is an error.
 func (l *LineString) UnmarshalText(text []byte) error { return unmarshalText(l, text) }
 
 func (l LineString) head() header   { return l.header }
@@ -146,7 +148,8 @@ func (p Polygon) MarshalJSON() ([]byte, error) { return GeoJSON(p) }
 // UnmarshalJSON reads a GeoJSON Polygon.
 func (p *Polygon) UnmarshalJSON(data []byte) error { return unmarshal(p, data) }
 
-// UnmarshalText reads a Polygon as [ParseWKT] does, such as from a query string.
+// UnmarshalText reads a Polygon as [ParseWKT] does, such as from a query
+// string. An empty one is an error.
 func (p *Polygon) UnmarshalText(text []byte) error { return unmarshalText(p, text) }
 
 func (p Polygon) head() header   { return p.header }
@@ -195,7 +198,8 @@ func (m MultiPoint) MarshalJSON() ([]byte, error) { return GeoJSON(m) }
 // UnmarshalJSON reads a GeoJSON MultiPoint.
 func (m *MultiPoint) UnmarshalJSON(data []byte) error { return unmarshal(m, data) }
 
-// UnmarshalText reads a MultiPoint as [ParseWKT] does, such as from a query string.
+// UnmarshalText reads a MultiPoint as [ParseWKT] does, such as from a query
+// string. An empty one is an error.
 func (m *MultiPoint) UnmarshalText(text []byte) error { return unmarshalText(m, text) }
 
 func (m MultiPoint) head() header   { return m.header }
@@ -244,7 +248,8 @@ func (m MultiLineString) MarshalJSON() ([]byte, error) { return GeoJSON(m) }
 // UnmarshalJSON reads a GeoJSON MultiLineString.
 func (m *MultiLineString) UnmarshalJSON(data []byte) error { return unmarshal(m, data) }
 
-// UnmarshalText reads a MultiLineString as [ParseWKT] does, such as from a query string.
+// UnmarshalText reads a MultiLineString as [ParseWKT] does, such as from a query
+// string. An empty one is an error.
 func (m *MultiLineString) UnmarshalText(text []byte) error { return unmarshalText(m, text) }
 
 func (m MultiLineString) head() header   { return m.header }
@@ -293,7 +298,8 @@ func (m MultiPolygon) MarshalJSON() ([]byte, error) { return GeoJSON(m) }
 // UnmarshalJSON reads a GeoJSON MultiPolygon.
 func (m *MultiPolygon) UnmarshalJSON(data []byte) error { return unmarshal(m, data) }
 
-// UnmarshalText reads a MultiPolygon as [ParseWKT] does, such as from a query string.
+// UnmarshalText reads a MultiPolygon as [ParseWKT] does, such as from a query
+// string. An empty one is an error.
 func (m *MultiPolygon) UnmarshalText(text []byte) error { return unmarshalText(m, text) }
 
 func (m MultiPolygon) head() header   { return m.header }
@@ -342,7 +348,8 @@ func (c GeometryCollection) MarshalJSON() ([]byte, error) { return GeoJSON(c) }
 // UnmarshalJSON reads a GeoJSON GeometryCollection.
 func (c *GeometryCollection) UnmarshalJSON(data []byte) error { return unmarshal(c, data) }
 
-// UnmarshalText reads a GeometryCollection as [ParseWKT] does, such as from a query string.
+// UnmarshalText reads a GeometryCollection as [ParseWKT] does, such as from a query
+// string. An empty one is an error.
 func (c *GeometryCollection) UnmarshalText(text []byte) error { return unmarshalText(c, text) }
 
 func (c GeometryCollection) head() header   { return c.header }

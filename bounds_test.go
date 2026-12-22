@@ -34,10 +34,32 @@ func TestFuncTakesOnlyPlainNames(t *testing.T) {
 	postgis.Func("ST_IsValid(x); drop table places; --")
 }
 
+func TestGeographiesInARequestAreOnesAQueryTakes(t *testing.T) {
+	var g postgis.Geography[postgis.Point]
+	for _, text := range []string{"POINT(52.52 113.4)", "SRID=3857;POINT(1 2)", "SRID=0;POINT(1 2)", "POINT EMPTY", "LINESTRING(0 0, 1 1)"} {
+		if err := g.UnmarshalText([]byte(text)); err == nil {
+			t.Errorf("%s was read as %v", text, g)
+		}
+	}
+	if err := g.UnmarshalJSON([]byte(`{"type":"Point","coordinates":[52.52,113.4]}`)); err == nil {
+		t.Errorf("a latitude beyond the pole was read as %v", g)
+	}
+	if g != (postgis.Geography[postgis.Point]{}) {
+		t.Errorf("failed reads left %v", g)
+	}
+	if err := g.UnmarshalText([]byte("POINT(13.405 52.52)")); err != nil || g.V != postgis.NewPoint(13.405, 52.52) {
+		t.Errorf("the point is %v (%v)", g, err)
+	}
+}
+
 func TestInputReadsGeoJSON(t *testing.T) {
 	in := postgis.Input[postgis.Point]{Type: "Point", Coordinates: []any{13.405, 52.52}}
 	if p, err := in.Geometry(); err != nil || p != postgis.NewPoint(13.405, 52.52) {
 		t.Errorf("the input is %v (%v)", p, err)
+	}
+	in.Coordinates = []any{86.925, 27.988, 8849}
+	if _, err := in.Geometry(); err == nil || web.StatusOf(err) != 400 {
+		t.Errorf("a height gives %v, want a 400 error", err)
 	}
 	in.Type = "LineString"
 	if _, err := in.Geometry(); err == nil || web.StatusOf(err) != 400 {

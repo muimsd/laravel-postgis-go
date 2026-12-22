@@ -70,7 +70,7 @@ type StorePlace struct {
 	Location postgis.Input[postgis.Point] `json:"location"` // GeoJSON
 }
 
-form, err := r.Validate[StorePlace]() // 422 unless it's a GeoJSON Point with coordinates
+form, err := r.Validate[StorePlace]() // 422 unless it's a GeoJSON Point without a height
 location, err := form.Location.Geometry()
 ```
 

@@ -136,10 +136,15 @@ func ParseWKT(text string) (Geometry, error) {
 	return g, nil
 }
 
+// unmarshalText reads WKT into dst. The text is usually from a request, where an
+// empty geometry is no answer, so that's an error.
 func unmarshalText[T Geometry](dst *T, text []byte) error {
 	g, err := ParseWKT(string(text))
 	if err != nil {
 		return err
+	}
+	if g.IsEmpty() {
+		return errors.New("postgis: the geometry has no coordinates")
 	}
 
 	return fill(dst, g, "the WKT is")

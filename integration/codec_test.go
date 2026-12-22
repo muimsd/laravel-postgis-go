@@ -77,7 +77,7 @@ func TestFixturesAreWhatPostGISWrites(t *testing.T) {
 		}
 		data = append(data, '\n')
 		if os.Getenv("UPDATE_FIXTURES") != "" {
-			if err := os.WriteFile(fixturePath, data, 0o644); err != nil {
+			if err := os.WriteFile(fixturePath, data, 0o600); err != nil {
 				t.Fatal(err)
 			}
 			return

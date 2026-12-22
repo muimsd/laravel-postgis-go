@@ -38,7 +38,8 @@ func (a AnyGeometry) MarshalJSON() ([]byte, error) { return GeoJSON(a) }
 // UnmarshalJSON reads a GeoJSON geometry of any type.
 func (a *AnyGeometry) UnmarshalJSON(data []byte) error { return unmarshal(a, data) }
 
-// UnmarshalText reads a geometry of any type as [ParseWKT] does.
+// UnmarshalText reads a geometry of any type as [ParseWKT] does. An empty one is
+// an error.
 func (a *AnyGeometry) UnmarshalText(text []byte) error { return unmarshalText(a, text) }
 
 func (a AnyGeometry) head() header {
