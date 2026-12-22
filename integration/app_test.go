@@ -194,7 +194,7 @@ func square(x, y, size float64) postgis.Polygon {
 	return postgis.NewPolygon(postgis.Ring(postgis.XYCoords([][2]float64{{x, y}, {x + size, y}, {x + size, y + size}, {x, y + size}})...))
 }
 
-func seed(t *testing.T, ctx context.Context) []Place {
+func seed(t *testing.T, ctx context.Context) {
 	t.Helper()
 	footprint := square(13, 52, 1)
 	places := []Place{
@@ -207,8 +207,6 @@ func seed(t *testing.T, ctx context.Context) []Place {
 	if err := model.CreateMany(ctx, places); err != nil {
 		t.Fatal(err)
 	}
-
-	return places
 }
 
 func must[T any](t *testing.T) func(T, error) T {
@@ -580,7 +578,7 @@ func TestHandlersServeGeoJSONAndTiles(t *testing.T) {
 			"swapped":    map[string]any{"type": "Point", "coordinates": []any{52, 113}},
 		} {
 			res := client.PostJSON("/api/places", map[string]any{"name": "bad", "location": location})
-			if res.Status != http.StatusUnprocessableEntity || !strings.Contains(string(res.Body), "GeoJSON Point") && name != "text" {
+			if res.Status != http.StatusUnprocessableEntity || !strings.Contains(res.Body, "GeoJSON Point") && name != "text" {
 				t.Errorf("posting %s as a location answered %d: %s", name, res.Status, res.Body)
 			}
 		}
@@ -604,10 +602,10 @@ func TestHandlersServeGeoJSONAndTiles(t *testing.T) {
 		client.PostJSON("/api/body", map[string]any{"location": munich}).AssertOK().AssertJSONPath("coordinates", []any{11.582, 48.135})
 
 		tile := client.Get("/api/tiles/0/0/0").AssertOK().AssertHeader("Content-Type", postgis.TileContentType)
-		if body := string(tile.Body); !strings.Contains(body, "berlin") || !strings.Contains(body, "samoa") || !strings.Contains(body, "fiji") {
+		if body := tile.Body; !strings.Contains(body, "berlin") || !strings.Contains(body, "samoa") || !strings.Contains(body, "fiji") {
 			t.Errorf("the world's tile is %q", body)
 		}
-		if body := string(client.Get("/api/tiles/4/8/5").AssertOK().Body); !strings.Contains(body, "berlin") || strings.Contains(body, "samoa") {
+		if body := client.Get("/api/tiles/4/8/5").AssertOK().Body; !strings.Contains(body, "berlin") || strings.Contains(body, "samoa") {
 			t.Errorf("Germany's tile is %q", body)
 		}
 		// Tiles at the edge of the map, whose margin goes past it.
@@ -615,7 +613,7 @@ func TestHandlersServeGeoJSONAndTiles(t *testing.T) {
 			res := client.Get("/api/tiles/" + path)
 			for _, name := range want {
 				// Paris is 2.35 degrees past the edge of the first tile, inside its margin.
-				if res.Status != http.StatusOK || !strings.Contains(string(res.Body), name) {
+				if res.Status != http.StatusOK || !strings.Contains(res.Body, name) {
 					t.Errorf("the tile %s doesn't have %s: %d %q", path, name, res.Status, res.Body)
 				}
 			}
