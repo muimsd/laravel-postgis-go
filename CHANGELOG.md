@@ -4,7 +4,9 @@ All notable changes to this package are in this file. It follows [Keep a Changel
 
 ## [Unreleased]
 
-The first version, for Laravel Go v0.4.0. To be released as v0.1.0.
+## [0.1.0] - 2026-12-23
+
+The first version, for Laravel Go v0.4.0.
 
 ### Added
 
@@ -17,4 +19,5 @@ The first version, for Laravel Go v0.4.0. To be released as v0.1.0.
 - `EnsureExtension`, `SetColumnTypes` and `CreateBoundsIndex` for migrations.
 - An example application with a MapLibre map.
 
-[Unreleased]: https://github.com/muimsd/laravel-postgis-go/commits/main
+[Unreleased]: https://github.com/muimsd/laravel-postgis-go/compare/v0.1.0...main
+[0.1.0]: https://github.com/muimsd/laravel-postgis-go/releases/tag/v0.1.0
