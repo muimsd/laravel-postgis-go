@@ -1,6 +1,7 @@
 package postgis
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"math"
@@ -49,7 +50,19 @@ type TileLayer struct {
 	// the grid, so that their symbols aren't cut off. Zero is 64, and a
 	// negative number is none.
 	Buffer int
+	// MaxFeatures is the most features that a tile holds. Zero is 10,000, and a
+	// negative number is no maximum.
+	//
+	// It leaves out the rest without an error, which are the last ones in the
+	// query's order. Without an order, PostgreSQL chooses, and usually leaves
+	// parts of a crowded tile empty.
+	MaxFeatures int
 }
+
+// maxFeatures is the most features in a tile unless a layer says otherwise.
+// PostgreSQL holds a tile in memory while it builds it, so a zoomed-out tile of
+// a large table could otherwise use all that the server has.
+const maxFeatures = 10_000
 
 // maxZoom is the deepest zoom whose tile numbers fit PostgreSQL's integers.
 const maxZoom = 30
@@ -59,7 +72,13 @@ const maxZoom = 30
 // tile that doesn't exist is an [*InputError].
 //
 // Render filters q by the tile, using the column's spatial index, or the one
-// from [CreateBoundsIndex] for a geography. A limit on q applies before that.
+// from [CreateBoundsIndex] for a geography. A limit on q applies before that,
+// so limit a tile with MaxFeatures instead, and order q by what matters most
+// for a tile that has more. An order reads every row in the tile, which takes
+// seconds for a zoomed-out tile of millions:
+//
+//	tile, err := cities.Render(ctx, db.Table("cities").OrderByDesc("population"), z, x, y)
+//
 // To render a model query, pass it through [Select].
 func (l TileLayer) Render(ctx context.Context, q *db.Query, z, x, y int) ([]byte, error) {
 	if z < 0 || z > maxZoom || x < 0 || y < 0 || x >= 1<<z || y >= 1<<z {
@@ -97,6 +116,9 @@ func (l TileLayer) Render(ctx context.Context, q *db.Query, z, x, y int) ([]byte
 		Select(properties(l.ID, l.Properties)...).
 		SelectRaw("ST_AsMVTGeom(?, ?, ?::int, ?::int, true) as ?", projected, tile, extent, buffer, alias(geometryName)).
 		WhereRaw("? && ?", filtered, visible)
+	if limit := cmp.Or(l.MaxFeatures, maxFeatures); limit > 0 {
+		features = features.Limit(limit)
+	}
 
 	layer := db.TableSub(features, "laravel_postgis_tile")
 	if l.ID == "" {

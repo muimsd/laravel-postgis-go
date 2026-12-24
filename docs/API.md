@@ -207,6 +207,10 @@ fc, err := postgis.FeatureCollection{
 }.Render(ctx, db.Table("places").Limit(1000)) // jsontext.Value, for web.JSON
 ```
 
+A tile holds `MaxFeatures` at most, 10,000 unless the layer says otherwise, and keeps the
+first in the query's order. PostgreSQL builds a tile in memory: without a maximum, one tile of
+the world over 10 million points took 107 seconds and 4.8 GB, and with it 23 ms.
+
 Properties are an explicit list, so adding a private column to a table never publishes it
 on a map.
 
@@ -245,4 +249,5 @@ Adapters for orb or go-geom could come later as separate modules.
 - `GeographyColumn` has no SRID argument: v0.1 supports 4326 only.
 - A boolean `Func` needs `.Predicate()` before `.Where`, so that only conditions have a
   `Where` method.
+- `MaxFeatures` is new in v0.3, after measuring large tables.
 - `Input`, `Bounds` and `TileLayer` report bad requests as `*InputError`, a 400.

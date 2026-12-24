@@ -4,6 +4,18 @@ All notable changes to this package are in this file. It follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
+### Added
+
+- `TileLayer.MaxFeatures`, the most features that a tile holds. A crowded tile keeps the first in the query's order.
+- A guide to large tables in the README.
+
+### Changed
+
+- **Tiles hold 10,000 features at most** unless `MaxFeatures` says otherwise, and leave out the rest. Before, a tile had no maximum, and a zoomed-out tile of a large table could use all of the database server's memory. Set `MaxFeatures` to -1 to keep that.
+- The example application doesn't sort the places in view, which was slow for a large table.
+
 ## [0.2.0] - 2026-12-24
 
 ### Changed
@@ -25,6 +37,7 @@ The first version, for Laravel Go v0.4.0.
 - `EnsureExtension`, `SetColumnTypes` and `CreateBoundsIndex` for migrations.
 - An example application with a MapLibre map.
 
-[Unreleased]: https://github.com/muimsd/laravel-postgis-go/compare/v0.2.0...main
+[Unreleased]: https://github.com/muimsd/laravel-postgis-go/compare/v0.3.0...main
+[0.3.0]: https://github.com/muimsd/laravel-postgis-go/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/muimsd/laravel-postgis-go/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/muimsd/laravel-postgis-go/releases/tag/v0.1.0

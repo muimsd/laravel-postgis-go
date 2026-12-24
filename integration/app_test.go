@@ -672,3 +672,38 @@ func TestOutputsTakeModelQueriesAndOtherShapes(t *testing.T) {
 		}
 	})
 }
+
+func TestTilesHoldAMaximumOfFeatures(t *testing.T) {
+	eachServer(t, func(t *testing.T, url string) {
+		ctx := newApp(t, url).Context()
+		// 10,005 places in Berlin, then as many in Samoa, which other tiles have.
+		if _, err := db.Exec(ctx, `insert into places (name, location, entrance)
+			select 'place-' || i, g::geography, g from (select i, case when i <= 10005 then ST_Point(13.405, 52.52, 4326) else ST_Point(-172, -13.8, 4326) end as g
+			from generate_series(1, 20010) as i) as s`); err != nil {
+			t.Fatal(err)
+		}
+		places := db.Table("places")
+		for name, test := range map[string]struct {
+			max   int
+			query *db.Query
+			want  int
+			has   []string
+		}{
+			"the default":        {0, places, 10_000, nil},
+			"no maximum":         {-1, places, 10_005, nil},
+			"a descending order": {2, places.OrderByDesc("id"), 2, []string{"place-10005", "place-10004"}},
+			"an ascending order": {2, places.OrderBy("id"), 2, []string{"place-1", "place-2"}},
+		} {
+			tile, err := postgis.TileLayer{Name: "places", Geometry: "location", Properties: []string{"name"}, MaxFeatures: test.max}.Render(ctx, test.query, 4, 8, 5)
+			// Each name is in the tile once.
+			if got := strings.Count(string(tile), "place-"); err != nil || got != test.want {
+				t.Errorf("with %s, the tile has %d places, not %d (%v)", name, got, test.want, err)
+			}
+			for _, place := range test.has {
+				if !strings.Contains(string(tile), place) {
+					t.Errorf("with %s, the tile doesn't have %s: %q", name, place, tile)
+				}
+			}
+		}
+	})
+}
