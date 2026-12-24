@@ -8,7 +8,7 @@ import (
 
 	"app/models"
 
-	postgis "github.com/muimsd/laravel-postgis-go"
+	"github.com/muimsd/laravel-postgis-go/postgis"
 )
 
 type storeRequest struct {

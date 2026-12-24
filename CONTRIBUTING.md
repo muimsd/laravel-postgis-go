@@ -8,10 +8,10 @@ A useful bug report has the versions of Laravel Go, PostGIS (`select postgis_ful
 
 | | |
 | --- | --- |
-| `.` | The package. It has no dependency beyond the framework |
+| `postgis/` | The package. It has no dependency beyond the framework |
 | `integration/` | Tests in a Laravel application on real PostGIS, in a module of its own so that users don't download testcontainers |
 | `example/` | The example application, also a module of its own |
-| `testdata/` | Geometries that PostGIS wrote, and inputs that fuzzing found |
+| `postgis/testdata/` | Geometries that PostGIS wrote, and inputs that fuzzing found |
 | `docs/` | The design, the research behind it, and a draft issue for Laravel |
 
 ## Tests
@@ -39,10 +39,10 @@ POSTGIS_TEST_IMAGES=imresamu/postgis:17-3.5 go test ./...
 If you change how a geometry is read, fuzz it for a while:
 
 ```shell
-go test -run '^$' -fuzz FuzzParseEWKB -fuzztime 1m .
+go test -run '^$' -fuzz FuzzParseEWKB -fuzztime 1m ./postgis
 ```
 
-Commit any input that it adds to `testdata/fuzz`. To add a geometry to the fixtures, add it to `shapes` in `integration/codec_test.go` and let PostGIS write it, rather than write bytes by hand:
+Commit any input that it adds to `postgis/testdata/fuzz`. To add a geometry to the fixtures, add it to `shapes` in `integration/codec_test.go` and let PostGIS write it, rather than write bytes by hand:
 
 ```shell
 cd integration && UPDATE_FIXTURES=1 POSTGIS_TEST_IMAGES=postgis/postgis:17-3.5 go test -run Fixtures ./...

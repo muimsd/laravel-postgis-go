@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	postgis "github.com/muimsd/laravel-postgis-go"
+	"github.com/muimsd/laravel-postgis-go/postgis"
 )
 
 // fixture is a geometry as PostGIS writes it. The integration tests make them.

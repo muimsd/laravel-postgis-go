@@ -4,6 +4,10 @@ All notable changes to this package are in this file. It follows [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the package moved to a folder of its own. Import `github.com/muimsd/laravel-postgis-go/postgis` in place of `github.com/muimsd/laravel-postgis-go`. Nothing else in the API changed.
+
 ## [0.1.0] - 2026-12-23
 
 The first version, for Laravel Go v0.4.0.

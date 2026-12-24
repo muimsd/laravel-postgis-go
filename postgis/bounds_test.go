@@ -6,7 +6,7 @@ import (
 
 	"go.laravel.com/web"
 
-	postgis "github.com/muimsd/laravel-postgis-go"
+	"github.com/muimsd/laravel-postgis-go/postgis"
 )
 
 func TestBoundsReadAndWriteText(t *testing.T) {
