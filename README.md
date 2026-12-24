@@ -231,6 +231,16 @@ postgis.CreateBoundsIndex(ctx, "places", "location")
 
 Complete handlers are in the [example](example/handlers/places).
 
+### Large tables
+
+Filters that use an index stay fast: finding the ten nearest of 10 million places takes a few milliseconds. A zoomed-out map is what gets slow, because all of the table is in view.
+
+- **Tiles hold 10,000 features at most.** The rest are left out without an error. Set `MaxFeatures` on the layer for another maximum, or to -1 for none. Without one, a tile of the whole world can use all of the server's memory.
+- **Choose what a crowded tile keeps.** Order the query by what matters, as in `db.Table("cities").OrderByDesc("population")`. Without an order, parts of the tile are usually empty.
+- **Use fewer rows for zoomed-out tiles.** An order reads every row in the tile, which takes seconds for millions. At low zooms, filter the query to the important rows, or read a smaller table.
+- **Give GeoJSON a limit, and don't sort a wide view.** PostgreSQL sorts every row in the box before it applies the limit.
+- **Set a deadline** on the context you pass, with `context.WithTimeout`. PostgreSQL stops the query when it passes.
+
 ## Requests
 
 Laravel's form binder doesn't call `UnmarshalJSON`, so take GeoJSON in a form with `postgis.Input`, which validates it too:
