@@ -5,7 +5,7 @@ reference. Evidence for the choices is in [RESEARCH.md](RESEARCH.md), and what c
 since the proposal is [at the end](#changes-since-the-proposal).
 
 ```go
-import "github.com/muimsd/laravel-postgis-go" // package postgis
+import "github.com/muimsd/laravel-postgis-go/postgis"
 ```
 
 ## 1. Models

@@ -6,7 +6,7 @@ import (
 
 	"app/models"
 
-	postgis "github.com/muimsd/laravel-postgis-go"
+	"github.com/muimsd/laravel-postgis-go/postgis"
 )
 
 // Index answers GET /api/places?bbox=west,south,east,north with the places in

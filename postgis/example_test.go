@@ -9,7 +9,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
-	postgis "github.com/muimsd/laravel-postgis-go"
+	"github.com/muimsd/laravel-postgis-go/postgis"
 )
 
 type Place struct {

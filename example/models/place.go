@@ -3,7 +3,7 @@ package models
 import (
 	"time"
 
-	postgis "github.com/muimsd/laravel-postgis-go"
+	"github.com/muimsd/laravel-postgis-go/postgis"
 )
 
 // Place is a point on the globe. Its location is a geography, so distances are

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	postgis "github.com/muimsd/laravel-postgis-go"
+	"github.com/muimsd/laravel-postgis-go/postgis"
 )
 
 // shapes are the geometries in the fixtures, as PostGIS reads them.
@@ -48,7 +48,7 @@ type fixture struct {
 	GeoJSON jsontext.Value `json:"geojson,omitzero"`
 }
 
-const fixturePath = "../testdata/postgis.json"
+const fixturePath = "../postgis/testdata/postgis.json"
 
 // The unit tests of the codec read fixtures that PostGIS made. This checks
 // that they're still what each version makes, or writes them when

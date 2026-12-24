@@ -5,7 +5,7 @@ import (
 
 	"go.laravel.com/schema"
 
-	postgis "github.com/muimsd/laravel-postgis-go"
+	"github.com/muimsd/laravel-postgis-go/postgis"
 )
 
 func createPlacesTable(ctx context.Context) error {

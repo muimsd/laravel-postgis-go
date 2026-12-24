@@ -1,7 +1,7 @@
 # PostGIS for Laravel Go
 
 [![Tests](https://github.com/muimsd/laravel-postgis-go/actions/workflows/tests.yml/badge.svg)](https://github.com/muimsd/laravel-postgis-go/actions/workflows/tests.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/muimsd/laravel-postgis-go.svg)](https://pkg.go.dev/github.com/muimsd/laravel-postgis-go)
+[![Go Reference](https://pkg.go.dev/badge/github.com/muimsd/laravel-postgis-go/postgis.svg)](https://pkg.go.dev/github.com/muimsd/laravel-postgis-go/postgis)
 
 Typed geometry fields, spatial queries, GeoJSON and vector tiles for [Laravel Go](https://laravel.com/go), on PostgreSQL with [PostGIS](https://postgis.net).
 
@@ -25,13 +25,13 @@ places, err := model.Query[models.Place]().
 ## Install
 
 ```shell
-go get github.com/muimsd/laravel-postgis-go
+go get github.com/muimsd/laravel-postgis-go/postgis
 ```
 
-The package is named `postgis`:
+Then import it:
 
 ```go
-import postgis "github.com/muimsd/laravel-postgis-go"
+import "github.com/muimsd/laravel-postgis-go/postgis"
 ```
 
 There is nothing to register. You need a PostgreSQL server with PostGIS, and `postgres.Driver` in your application's `Drivers`, as in a new application.
