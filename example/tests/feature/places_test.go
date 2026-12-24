@@ -32,8 +32,8 @@ func TestPlacesInABoxAreGeoJSON(t *testing.T) {
 	client.GetJSON("/api/places?bbox=5,45,15,54").AssertOK().
 		AssertJSONPath("type", "FeatureCollection").
 		AssertJSONCount("features", 2).
-		AssertJSONPath("features.0.properties.name", "Berlin").
-		AssertJSONPath("features.1.properties.name", "Prague")
+		AssertSee("Berlin").
+		AssertSee("Prague")
 
 	// Across the 180th meridian.
 	client.GetJSON("/api/places?bbox=170,-40,-150,30").AssertOK().AssertJSONCount("features", 3)

@@ -10,7 +10,8 @@ import (
 )
 
 // Index answers GET /api/places?bbox=west,south,east,north with the places in
-// the box as GeoJSON.
+// the box as GeoJSON, up to 1000 of them. It doesn't sort them, which would read
+// every place in the box to choose which to send.
 func Index(r *web.Request) *web.Response {
 	type viewport struct {
 		BBox postgis.Bounds `json:"bbox"`
@@ -22,7 +23,6 @@ func Index(r *web.Request) *web.Response {
 
 	inView := model.Query[models.Place]().
 		Scope(postgis.InBounds("location", filters.BBox).Where).
-		OrderBy("name").
 		Limit(1000)
 	places, err := postgis.FeatureCollection{
 		Geometry:   "location",
