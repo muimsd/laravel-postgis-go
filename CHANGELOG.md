@@ -4,6 +4,8 @@ All notable changes to this package are in this file. It follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
 ### Changed
 
 - **Breaking:** the package moved to a folder of its own. Import `github.com/muimsd/laravel-postgis-go/postgis` in place of `github.com/muimsd/laravel-postgis-go`. Nothing else in the API changed.
@@ -23,5 +25,6 @@ The first version, for Laravel Go v0.4.0.
 - `EnsureExtension`, `SetColumnTypes` and `CreateBoundsIndex` for migrations.
 - An example application with a MapLibre map.
 
-[Unreleased]: https://github.com/muimsd/laravel-postgis-go/compare/v0.1.0...main
+[Unreleased]: https://github.com/muimsd/laravel-postgis-go/compare/v0.2.0...main
+[0.2.0]: https://github.com/muimsd/laravel-postgis-go/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/muimsd/laravel-postgis-go/releases/tag/v0.1.0
