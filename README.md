@@ -19,6 +19,8 @@ places, err := model.Query[models.Place]().
 - Mistakes are errors, not wrong data: NULL into a plain field, a line into a point, or mixed SRIDs.
 - No cgo, and no dependency beyond the framework.
 
+To see it at work, run the [demo application](https://github.com/muimsd/laravel-postgis-go-demo), a bakery that delivers by bike.
+
 > **Laravel Go is in beta**, before version 1.0, and may change between releases. This package supports the version in the [compatibility table](#compatibility) and is itself before 1.0.
 
 **Contents:** [Install](#install) · [Quick start](#quick-start) · [Geometry or geography?](#geometry-or-geography) · [Fields](#fields) · [Functions](#functions) · [Maps](#maps) · [Large tables](#large-tables) · [Requests](#requests) · [Compatibility](#compatibility) · [API reference](https://pkg.go.dev/github.com/muimsd/laravel-postgis-go/postgis)
@@ -275,6 +277,7 @@ The package follows [semantic versioning](https://semver.org). Before 1.0, a min
 
 ## More
 
+- [Delivery zones](https://github.com/muimsd/laravel-postgis-go-demo): a complete application on this package. Customers see who delivers to their street, and staff draw the zones on a map.
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to run the tests.
 - [docs/API.md](docs/API.md) and [docs/RESEARCH.md](docs/RESEARCH.md): the design and the evidence behind it.
 
