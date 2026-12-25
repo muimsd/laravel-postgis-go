@@ -19,8 +19,9 @@ places, err := model.Query[models.Place]().
 - Mistakes are errors, not wrong data: NULL into a plain field, a line into a point, or mixed SRIDs.
 - No cgo, and no dependency beyond the framework.
 
-> [!WARNING]
-> Laravel Go is in beta, before version 1.0, and may change between releases. This package supports the version in the [compatibility table](#compatibility) and is itself before 1.0.
+> **Laravel Go is in beta**, before version 1.0, and may change between releases. This package supports the version in the [compatibility table](#compatibility) and is itself before 1.0.
+
+**Contents:** [Install](#install) · [Quick start](#quick-start) · [Geometry or geography?](#geometry-or-geography) · [Fields](#fields) · [Functions](#functions) · [Maps](#maps) · [Large tables](#large-tables) · [Requests](#requests) · [Compatibility](#compatibility) · [API reference](https://pkg.go.dev/github.com/muimsd/laravel-postgis-go/postgis)
 
 ## Install
 
@@ -95,7 +96,7 @@ nearby, err := postgis.
 	Get[NearbyPlace](ctx)
 ```
 
-The [example application](example) puts this on a map.
+The [example application](https://github.com/muimsd/laravel-postgis-go/tree/main/example) puts this on a map.
 
 ## Geometry or geography?
 
@@ -229,7 +230,7 @@ On a geography column, both kinds of query need an index of their own. Add it in
 postgis.CreateBoundsIndex(ctx, "places", "location")
 ```
 
-Complete handlers are in the [example](example/handlers/places).
+Complete handlers are in the [example](https://github.com/muimsd/laravel-postgis-go/tree/main/example/handlers/places).
 
 ### Large tables
 
@@ -277,4 +278,4 @@ The package follows [semantic versioning](https://semver.org). Before 1.0, a min
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to run the tests.
 - [docs/API.md](docs/API.md) and [docs/RESEARCH.md](docs/RESEARCH.md): the design and the evidence behind it.
 
-This is a community package, not made or endorsed by Laravel. It's open source under the [MIT license](LICENSE).
+This is a community package, not made or endorsed by Laravel. It's open source under the [MIT license](https://github.com/muimsd/laravel-postgis-go/blob/main/LICENSE).

@@ -1,0 +1,15 @@
+# The website, which GitHub Pages builds from the Markdown files:
+# https://muimsd.github.io/laravel-postgis-go/
+title: PostGIS for Laravel Go
+description: Typed geometry fields, spatial queries, GeoJSON and vector tiles for Laravel Go
+theme: jekyll-theme-primer
+# Jekyll leaves this file out unless it's named.
+include:
+  - CONTRIBUTING.md
+exclude:
+  - LICENSE
+  - example
+  - go.mod
+  - go.sum
+  - integration
+  - postgis
