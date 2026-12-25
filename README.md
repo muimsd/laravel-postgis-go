@@ -264,7 +264,7 @@ location, err := form.Location.Geometry()
 
 | | Supported | Tested |
 | --- | --- | --- |
-| Laravel Go | v0.4 | v0.4.0 |
+| Laravel Go | v0.5 | v0.5.0 |
 | Go | 1.27 and later | 1.27 |
 | PostGIS | 3.4 and later | 3.4 on PostgreSQL 16, 3.5 on 17, 3.6 on 18 |
 

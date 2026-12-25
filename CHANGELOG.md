@@ -4,6 +4,10 @@ All notable changes to this package are in this file. It follows [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+
+- The package needs Laravel Go v0.5.0, so upgrading it upgrades the framework too. Its [upgrade guide](https://github.com/laravel/go-framework/blob/v0.5.0/docs/upgrade.md#v0-5-0) lists what to change in an application. Laravel now runs a query again after a lost connection, so outside a transaction an insert can happen twice.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added
