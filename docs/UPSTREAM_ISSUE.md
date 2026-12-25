@@ -46,4 +46,4 @@ too, as `point srid 4326`. Laravel for PHP offers this as
 
 The column types are chosen in `Blueprint.columnType` in `db/schema_grammar.go`.
 
-Versions: `go.laravel.com` v0.4.0, Go 1.27.5, PostGIS 3.5.3.
+Versions: `go.laravel.com` v0.5.0, Go 1.27.5, PostGIS 3.5.3.
