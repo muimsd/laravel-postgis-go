@@ -24,7 +24,8 @@ of this repository.
    `db/schema_grammar.go:315-321`). [ran] We should document them, not wrap them.
 2. **Upstream does not accept outside pull requests.** `CONTRIBUTING.md` on the default
    branch says every change starts as an issue, which the Laravel team approves and an
-   agent implements. `UPSTREAM_ISSUE.md` is therefore an issue draft, not a PR draft.
+   agent implements. The request for a subtype and SRID
+   is therefore an issue, [laravel/go-framework#940](https://github.com/laravel/go-framework/issues/940).
 3. **"Latest two Go versions" is not possible yet.** The framework requires Go 1.27 and
    Go 1.26 is the other supported release. CI can test only 1.27 until 1.28 ships.
 4. **`model.Builder` has no `SelectRaw`.** Only `db.Query` has it (`db/query.go:251`).
