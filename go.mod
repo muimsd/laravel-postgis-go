@@ -2,7 +2,7 @@ module github.com/muimsd/laravel-postgis-go
 
 go 1.27
 
-require go.laravel.com v0.4.0
+require go.laravel.com v0.5.0
 
 require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect

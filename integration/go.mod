@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/muimsd/laravel-postgis-go v0.0.0
 	github.com/testcontainers/testcontainers-go v0.45.0
-	go.laravel.com v0.4.0
+	go.laravel.com v0.5.0
 )
 
 require (
