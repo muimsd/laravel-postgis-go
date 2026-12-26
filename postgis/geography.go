@@ -97,6 +97,8 @@ func (g Geography[T]) shape() operand {
 	return func(*columns) rendered { return rendered{sql: raw("?::geography", g), kind: geographyKind} }
 }
 
+func (g Geography[T]) geometry() (Geometry, error) { return unwrap(g.V) }
+
 func (Geography[T]) isGeography() {}
 
 // checkLatitudes returns an error when g, whose coordinates are longitudes and

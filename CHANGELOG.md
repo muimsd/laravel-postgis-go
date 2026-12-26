@@ -4,6 +4,11 @@ All notable changes to this package are in this file. It follows [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+
+- `Valid`, a rule for a form's field that refuses a broken shape, such as an area whose outline crosses itself. Its message says what's wrong and where.
+- `IsValid`, a filter for the same. `postgis.Not(postgis.IsValid("area"))` finds the broken shapes that a table already has.
+
 ## [0.4.0] - 2026-12-25
 
 ### Changed

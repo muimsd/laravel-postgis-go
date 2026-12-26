@@ -91,7 +91,7 @@ func (e Expression) cast(name string, to kind) Expression {
 
 func (e Expression) shape() operand { return e.render }
 
-// Predicate returns a boolean expression, such as a [Func] of ST_IsValid, as a
+// Predicate returns a boolean expression, such as a [Func] of ST_IsSimple, as a
 // condition.
 func (e Expression) Predicate() Predicate {
 	return Predicate{render: func(c *columns) db.Expr { return e.render(c).sql }}
@@ -253,7 +253,7 @@ var functionName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-
 // no method for:
 //
 //	postgis.Func("ST_HausdorffDistance", postgis.Col("path"), route).As("deviation")
-//	postgis.Func("ST_IsValid", postgis.Col("footprint")).Predicate()
+//	postgis.Func("ST_IsSimple", postgis.Col("path")).Predicate()
 //
 // An argument that is a geometry, a [Geography], or an [Expression] is written
 // as it is elsewhere in this package. Any other value is bound as a parameter,
