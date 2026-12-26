@@ -106,9 +106,9 @@ func createPlacesTable(ctx context.Context) error {
 }
 ```
 
-`SetColumnTypes` is a workaround: Blueprint has no hook for custom column types. It runs
-one `ALTER TABLE`. If Laravel adds subtype and SRID, this helper becomes unnecessary
-([laravel/go-framework#940](https://github.com/laravel/go-framework/issues/940)).
+`SetColumnTypes` runs one `ALTER TABLE` after the table exists, because Blueprint has no
+hook for custom column types. Laravel was asked for a subtype and SRID, and doesn't plan
+them ([laravel/go-framework#940](https://github.com/laravel/go-framework/issues/940)).
 
 There are no index helpers except `postgis.CreateBoundsIndex(ctx, "places", "location")`,
 which builds the expression index that bounding-box queries on a geography column need.
