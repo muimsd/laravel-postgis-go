@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/pagination"
 	"go.laravel.com/routing"
 	"go.laravel.com/schema"
+	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
@@ -99,6 +100,23 @@ type placeAsText struct {
 	Optional *postgis.Input[postgis.Polygon] `json:"optional"`
 }
 
+// newArea has the Valid rule on each kind of field that it takes.
+type newArea struct {
+	Area     postgis.Input[postgis.Polygon]      `json:"area"`
+	Optional *postgis.Input[postgis.AnyGeometry] `json:"optional"`
+	Text     *postgis.Geography[postgis.Polygon] `json:"text"`
+	Holes    []postgis.Input[postgis.Polygon]    `json:"holes"`
+}
+
+func (f *newArea) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Area, postgis.Valid),
+		rule.Field(&f.Optional, rule.Message(postgis.Valid, "Fix the outline (:reason).")),
+		rule.Field(&f.Text, postgis.Valid),
+		rule.Field(&f.Holes, rule.Max(2), rule.Each(postgis.Valid)),
+	)
+}
+
 var layer = postgis.TileLayer{Name: "places", Geometry: "location", ID: "id", Properties: []string{"id", "name"}}
 
 func routes(route *routing.Router, _ *config.Config) {
@@ -144,6 +162,12 @@ func routes(route *routing.Router, _ *config.Config) {
 			return web.Fail(err)
 		}
 		return web.JSON(map[string]any{"location": input.Location, "optional": input.Optional != nil})
+	})
+	route.Post("/areas", func(r *web.Request) *web.Response {
+		if _, err := r.Validate[newArea](); err != nil {
+			return web.Fail(err)
+		}
+		return web.NoContent()
 	})
 	route.Post("/body", func(r *web.Request) *web.Response {
 		place, err := r.JSON[Place]()
@@ -621,6 +645,103 @@ func TestHandlersServeGeoJSONAndTiles(t *testing.T) {
 		}
 		client.Get("/api/tiles/4/0/0").AssertStatus(http.StatusNoContent)
 		client.Get("/api/tiles/1/5/5").AssertBadRequest()
+	})
+}
+
+// bowtie is an area whose outline crosses itself at x+0.5, y+0.5.
+func bowtie(x, y float64) postgis.Polygon {
+	return postgis.NewPolygon(postgis.Ring(postgis.XYCoords([][2]float64{{x, y}, {x + 1, y + 1}, {x + 1, y}, {x, y + 1}})...))
+}
+
+func TestBrokenShapesAreFound(t *testing.T) {
+	eachServer(t, func(t *testing.T, url string) {
+		ctx := newApp(t, url).Context()
+		seed(t, ctx)
+		broken := bowtie(13, 52)
+		if err := model.Create(ctx, &Place{Name: "broken", Location: postgis.NewGeography(berlin), Entrance: berlin, Footprint: &broken}); err != nil {
+			t.Fatal(err)
+		}
+
+		// The places without a footprint are in neither.
+		for name, test := range map[string]struct {
+			predicate postgis.Predicate
+			want      []string
+		}{
+			"IsValid":             {postgis.IsValid("footprint"), []string{"berlin"}},
+			"Not":                 {postgis.Not(postgis.IsValid("footprint")), []string{"broken"}},
+			"an expression":       {postgis.Not(postgis.IsValid(postgis.Transform("footprint", 25833))), []string{"broken"}},
+			"a cast":              {postgis.Not(postgis.IsValid(postgis.Col("footprint").Geography())), []string{"broken"}},
+			"a geography column":  {postgis.Not(postgis.IsValid("location")), nil},
+			"a geography literal": {postgis.IsValid(postgis.Literal(postgis.NewGeography(broken))), nil},
+		} {
+			got := must[[]string](t)(model.Query[Place]().Scope(test.predicate.Where).OrderBy("id").Pluck[string](ctx, "name"))
+			if !slices.Equal(got, test.want) && len(got)+len(test.want) > 0 {
+				t.Errorf("%s: the models are %q, want %q", name, got, test.want)
+			}
+			got = must[[]string](t)(db.Table("places").Scope(test.predicate.Where).OrderBy("id").Pluck[string](ctx, "name"))
+			if !slices.Equal(got, test.want) && len(got)+len(test.want) > 0 {
+				t.Errorf("%s: the rows are %q, want %q", name, got, test.want)
+			}
+		}
+	})
+}
+
+func TestFormsRefuseBrokenShapes(t *testing.T) {
+	eachServer(t, func(t *testing.T, url string) {
+		client := newApp(t, url)
+		good, bad := square(0, 0, 1), bowtie(0, 0)
+		outside := square(0, 0, 1)
+		outside.Rings = append(outside.Rings, square(5, 5, 1).Rings...)
+		crossed := map[string]any{}
+		if err := json.Unmarshal(must[[]byte](t)(postgis.GeoJSON(bad)), &crossed); err != nil {
+			t.Fatal(err)
+		}
+		overlapping := postgis.NewGeometryCollection(postgis.NewPoint(1, 1), bowtie(-0.5, -0.5))
+
+		for name, test := range map[string]struct {
+			body map[string]any
+			want map[string]string
+		}{
+			"valid":        {map[string]any{"area": good, "optional": munich, "text": postgis.WKT(good), "holes": []any{good, good}}, nil},
+			"only an area": {map[string]any{"area": good}, nil},
+			"null":         {map[string]any{"area": good, "optional": nil, "text": nil, "holes": nil}, nil},
+			"crossed":      {map[string]any{"area": bad}, map[string]string{"area": "The area field must be a valid shape: self-intersection at 0.5 0.5."}},
+			"hole outside": {map[string]any{"area": outside}, map[string]string{"area": "The area field must be a valid shape: hole lies outside shell at 5 5."}},
+			"other fields": {map[string]any{"area": good, "optional": overlapping, "text": postgis.WKT(bad), "holes": []any{good, bad}}, map[string]string{
+				"optional": "Fix the outline (self-intersection at 0 0).",
+				"text":     "The text field must be a valid shape: self-intersection at 0.5 0.5.",
+				"holes.1":  "The holes.1 field must be a valid shape: self-intersection at 0.5 0.5.",
+			}},
+			// The input's own rule reports these, once.
+			"another type":           {map[string]any{"area": munich}, map[string]string{"area.type": "The area.type field must be a GeoJSON Polygon."}},
+			"missing":                {map[string]any{}, map[string]string{"area.type": "The area.type field must be a GeoJSON Polygon."}},
+			"a type that isn't text": {map[string]any{"area": map[string]any{"type": 5, "coordinates": crossed["coordinates"]}}, map[string]string{"area.type": "The area.type field must be a string."}},
+			"other capitals":         {map[string]any{"area": map[string]any{"Type": "Polygon", "Coordinates": crossed["coordinates"]}}, map[string]string{"area.type": "The area.type field must be a GeoJSON Polygon."}},
+			// A list past its limit isn't checked item by item.
+			"too many": {map[string]any{"area": good, "holes": []any{bad, bad, bad}}, map[string]string{"holes": "The holes field must not have more than 2 items."}},
+		} {
+			res := client.PostJSON("/api/areas", test.body)
+			if test.want == nil {
+				if res.Status != http.StatusNoContent {
+					t.Errorf("%s: answered %d: %s", name, res.Status, res.Body)
+				}
+				continue
+			}
+			var got struct {
+				Errors map[string][]string `json:"errors"`
+			}
+			if err := json.Unmarshal([]byte(res.Body), &got); err != nil || res.Status != http.StatusUnprocessableEntity {
+				t.Errorf("%s: answered %d: %s (%v)", name, res.Status, res.Body, err)
+				continue
+			}
+			want := map[string][]string{}
+			for field, message := range test.want {
+				want[field] = []string{message}
+			}
+			if !reflect.DeepEqual(got.Errors, want) {
+				t.Errorf("%s: the errors are %q, want %q", name, got.Errors, want)
+			}
+		}
 	})
 }
 

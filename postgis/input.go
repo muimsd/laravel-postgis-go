@@ -33,6 +33,9 @@ import (
 // it's made for one. To accept heights, decode the body with r.JSON instead.
 // Declare the field as a pointer when it's optional.
 //
+// It takes an area whose outline crosses itself, which PostGIS can't measure
+// reliably. Add the rule [Valid] to refuse one.
+//
 // Every number and position counts toward SERVER_MAX_INPUT_VARS, which is 1000
 // unless the application sets it, so an area of more than about 330 positions
 // needs a higher limit, or a handler that reads the body with r.JSON.
@@ -86,6 +89,8 @@ func (i Input[T]) Geometry() (T, error) {
 
 	return g, nil
 }
+
+func (i Input[T]) geometry() (Geometry, error) { return i.Geometry() }
 
 // errHeight is the error for input with heights.
 var errHeight = inputError("the geometry has heights, which aren't accepted here")
