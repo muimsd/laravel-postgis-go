@@ -157,8 +157,9 @@ Use one with `.Where`, and combine them with `.And`, `.Or` and `postgis.Not`.
 | `Equals(column, shape)` | covers the same space | No | Yes, but PostGIS fails on a BRIN index |
 | `Disjoint(column, shape)` | shares nothing | No | **No** |
 | `InBounds(column, bounds)` | has a bounding box that meets the bounds | Yes | Yes; a geography needs [`CreateBoundsIndex`](#maps) |
+| `IsValid(column)` | isn't broken, such as by an outline that crosses itself | Yes | **No** |
 
-`Not` can't use an index either.
+`Not` can't use an index either. `postgis.Not(postgis.IsValid("area"))` finds the broken shapes in a table.
 
 ### Order
 
@@ -190,7 +191,7 @@ They nest, as in `postgis.Area(postgis.Transform("footprint", 25833))`. Cast a c
 
 ```go
 postgis.Func("ST_HausdorffDistance", postgis.Col("path"), route).As("deviation")
-query.Scope(postgis.Func("ST_IsValid", postgis.Col("footprint")).Predicate().Where)
+query.Scope(postgis.Func("ST_IsSimple", postgis.Col("path")).Predicate().Where)
 ```
 
 Filter by distance with `DWithin`, never by comparing `Distance`, which can't use an index.
@@ -259,9 +260,27 @@ form, err := r.Validate[StorePlace]() // 422 unless location is a GeoJSON Point 
 location, err := form.Location.Geometry()
 ```
 
+- **Broken shapes:** `Input` takes an area whose outline crosses itself, which PostGIS can't measure reliably. Add the rule `postgis.Valid` to refuse one, as [below](#refuse-broken-shapes).
 - **Large shapes:** a form holds 1,000 inputs by default, which is about 330 positions. Raise `SERVER_MAX_INPUT_VARS` for more.
 - **Heights:** `Input` refuses them, because a column takes them only if you made it for them. `r.JSON` reads them.
 - **Query strings:** a `Geography` field reads WKT, as in `?at=POINT(13.4 52.5)`, and refuses one that a query would fail on. Make it `rule.Required`, because Laravel ignores an optional value it can't read and would leave the point 0, 0.
+
+### Refuse broken shapes
+
+People who draw an area on a map sooner or later cross its outline. Give the field the rule `postgis.Valid`, which asks PostGIS:
+
+```go
+func (f *StoreZone) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required),
+		rule.Field(&f.Area, postgis.Valid),
+	)
+}
+```
+
+The request then fails with a 422 that says what's wrong and where: "The area field must be a valid shape: self-intersection at 13.4 52.5." For a message of your own, use `rule.Message(postgis.Valid, "The outline crosses itself.")`.
+
+The rule also takes a geometry or a `Geography` field. It runs one query for each shape.
 
 ## Compatibility
 

@@ -78,6 +78,15 @@ Laravel's form binder fills fields itself and never calls `UnmarshalJSON`, so a 
 `Point` in a form can't take GeoJSON. There it reads WKT text and rejects an object,
 rather than become the point 0, 0. `r.JSON[T]()` does decode GeoJSON into the types.
 
+`Input` checks the GeoJSON, but not that an area's outline doesn't cross itself, which
+only PostGIS can tell. The rule `postgis.Valid` asks it:
+
+```go
+rule.Field(&f.Area, postgis.Valid) // 422: "... must be a valid shape: self-intersection at 0.5 0.5."
+```
+
+It's separate because it needs a query.
+
 A form may hold 1,000 inputs by default (`SERVER_MAX_INPUT_VARS`), which is an area of
 about 330 positions.
 
@@ -140,6 +149,7 @@ Combine predicates with `.And`, `.Or` and `postgis.Not`.
 | `Equals` | No | Yes, but PostGIS fails with a BRIN index |
 | `Disjoint` | No | **No** |
 | `InBounds` | Compared as geometry | Yes; geography needs `CreateBoundsIndex` |
+| `IsValid` | Checked as geometry | **No** |
 
 In a model query, a column is checked and qualified as the ORM's own methods do: a
 misspelled one panics with the same message, and a join isn't ambiguous.
@@ -189,7 +199,7 @@ Expressions: `Distance`, `Length`, `Area`, `Perimeter`, `Transform`, `Buffer`,
 
 ```go
 postgis.Func("ST_HausdorffDistance", postgis.Col("path"), route).As("deviation")
-postgis.Func("ST_IsValid", postgis.Col("footprint")).Predicate().Where
+postgis.Func("ST_IsSimple", postgis.Col("path")).Predicate().Where
 ```
 
 Function names must be plain identifiers, columns are quoted, everything else is bound.
@@ -250,4 +260,5 @@ Adapters for orb or go-geom could come later as separate modules.
 - A boolean `Func` needs `.Predicate()` before `.Where`, so that only conditions have a
   `Where` method.
 - `MaxFeatures` is new in v0.3, after measuring large tables.
+- `IsValid` and the rule `Valid` are new in v0.5.
 - `Input`, `Bounds` and `TileLayer` report bad requests as `*InputError`, a 400.
