@@ -9,6 +9,10 @@ All notable changes to this package are in this file. It follows [Keep a Changel
 - `Valid`, a rule for a form's field that refuses a broken shape, such as an area whose outline crosses itself. Its message says what's wrong and where.
 - `IsValid`, a filter for the same. `postgis.Not(postgis.IsValid("area"))` finds the broken shapes that a table already has.
 
+### Changed
+
+- The package needs Laravel Go v0.7.0, so upgrading it upgrades the framework too, past v0.6.0. Laravel's [upgrade guide](https://github.com/laravel/go-framework/blob/v0.7.0/docs/upgrade.md) lists what to change in an application for each version. Check your table names first: a few models, such as `Feedback` and `Medium`, now read from a different table unless they name their own.
+
 ## [0.4.0] - 2026-12-25
 
 ### Changed
