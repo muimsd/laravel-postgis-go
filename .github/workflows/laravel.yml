@@ -1,0 +1,93 @@
+name: New Laravel Go
+
+# Runs the tests on the newest Laravel Go once a week, and opens an issue when
+# they fail. A week without a newer version than the one in go.mod runs nothing.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/laravel.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      current: ${{ steps.versions.outputs.current }}
+      latest: ${{ steps.versions.outputs.latest }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - id: versions
+        run: |
+          current=$(go list -m -f '{{.Version}}' go.laravel.com)
+          latest=$(go list -m -f '{{.Version}}' go.laravel.com@latest)
+          echo "The package uses $current, and the newest is $latest." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: version
+    if: github.event_name != 'schedule' || needs.version.outputs.latest != needs.version.outputs.current
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [., integration, example]
+    services:
+      postgis:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: laravel
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
+    env:
+      LATEST: ${{ needs.version.outputs.latest }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache-dependency-path: "**/go.sum"
+      - run: go get "go.laravel.com@$LATEST" && go mod tidy
+      - run: go vet ./...
+      - run: go test ./...
+        env:
+          POSTGIS_TEST_IMAGES: postgis/postgis:17-3.5
+          DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
+
+  report:
+    needs: [version, test]
+    if: failure() && needs.test.result == 'failure' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue, unless this version has one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CURRENT: ${{ needs.version.outputs.current }}
+          LATEST: ${{ needs.version.outputs.latest }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="The tests fail on Laravel Go $LATEST"
+          known=$(gh issue list --state all --limit 500 --json title --jq '.[].title')
+          if grep -qxF "$title" <<< "$known"; then
+            echo "There is an issue for $LATEST already."
+            exit 0
+          fi
+          gh issue create --title "$title" --body "The weekly check ran the tests on Laravel Go $LATEST, and they failed. The package uses $CURRENT.
+
+          See [the run]($RUN). If the cause looks temporary, such as a failed download, run it again before changing anything.
+
+          The [upgrade guide](https://github.com/laravel/go-framework/blob/$LATEST/docs/upgrade.md) lists what changed."
