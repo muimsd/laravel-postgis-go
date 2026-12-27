@@ -36,6 +36,8 @@ POSTGIS_TEST_IMAGES=imresamu/postgis:17-3.5 go test ./...
 
 `POSTGIS_TEST_PARAMS=default_query_exec_mode=simple_protocol` runs them in the protocol that connection poolers may need.
 
+Once a week, CI also runs the tests on the newest Laravel Go, and opens an issue if they fail.
+
 If you change how a geometry is read, fuzz it for a while:
 
 ```shell
