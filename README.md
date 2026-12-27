@@ -286,7 +286,7 @@ The rule also takes a geometry or a `Geography` field. It runs one query for eac
 
 | | Supported | Tested |
 | --- | --- | --- |
-| Laravel Go | v0.5 | v0.5.0 |
+| Laravel Go | v0.7 | v0.7.0 |
 | Go | 1.27 and later | 1.27 |
 | PostGIS | 3.4 and later | 3.4 on PostgreSQL 16, 3.5 on 17, 3.6 on 18 |
 

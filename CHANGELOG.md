@@ -4,10 +4,16 @@ All notable changes to this package are in this file. It follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
 ### Added
 
 - `Valid`, a rule for a form's field that refuses a broken shape, such as an area whose outline crosses itself. Its message says what's wrong and where.
 - `IsValid`, a filter for the same. `postgis.Not(postgis.IsValid("area"))` finds the broken shapes that a table already has.
+
+### Changed
+
+- The package needs Laravel Go v0.7.0, so upgrading it upgrades the framework too, past v0.6.0. Laravel's [upgrade guide](https://github.com/laravel/go-framework/blob/v0.7.0/docs/upgrade.md) lists what to change in an application for each version. Check your table names first: a few models, such as `Feedback` and `Medium`, now read from a different table unless they name their own.
 
 ## [0.4.0] - 2026-12-25
 
@@ -48,7 +54,8 @@ The first version, for Laravel Go v0.4.0.
 - `EnsureExtension`, `SetColumnTypes` and `CreateBoundsIndex` for migrations.
 - An example application with a MapLibre map.
 
-[Unreleased]: https://github.com/muimsd/laravel-postgis-go/compare/v0.4.0...main
+[Unreleased]: https://github.com/muimsd/laravel-postgis-go/compare/v0.5.0...main
+[0.5.0]: https://github.com/muimsd/laravel-postgis-go/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/muimsd/laravel-postgis-go/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/muimsd/laravel-postgis-go/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/muimsd/laravel-postgis-go/compare/v0.1.0...v0.2.0
